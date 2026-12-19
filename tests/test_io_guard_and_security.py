@@ -102,6 +102,18 @@ class TestIoGuardAndSecurity(unittest.TestCase):
         doctype_xml = b'<!DOCTYPE foo [<!ENTITY x "boom">]><root>&x;</root>'
         with self.assertRaises(SecurityGuardError):
             safe_parse_xml_bytes(doctype_xml)
+        jacoco_ok = (
+            b'<?xml version="1.0" encoding="UTF-8"?>'
+            b'<!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd">'
+            b'<report name="demo"/>'
+        )
+        self.assertEqual(safe_parse_xml_bytes(jacoco_ok).tag, "report")
+        jacoco_evil = (
+            b'<!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd" '
+            b'[<!ENTITY x "boom">]><report/>'
+        )
+        with self.assertRaises(SecurityGuardError):
+            safe_parse_xml_bytes(jacoco_evil)
         with self.assertRaises(SecurityGuardError):
             safe_load_json_text('{"status": "FAIL", "status": "PASS"}')
         deep = "[" * 40 + "1" + "]" * 40

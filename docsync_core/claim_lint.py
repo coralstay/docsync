@@ -45,6 +45,7 @@ IGNORE_CLAIM_RE = re.compile(
 MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+)\)")
 MAKE_COMMAND_RE = re.compile(r"(?:^|[`\s])make\s+([a-zA-Z0-9][a-zA-Z0-9_-]*)")
 STRIP_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+STRIP_HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
 STRIP_INLINE_MD_RE = re.compile(r"[`*]+")
 HISTORICAL_CLAUSE_RE = re.compile(
     r"(?:기존|대비|→|->|\bBefore\b|>=|<=|이상|하한|기준|\d{4}-\d{2}-\d{2}\s*기준)"
@@ -70,7 +71,8 @@ def is_exempt_path(relative_path: str, extra_exempt: list[str]) -> bool:
 
 
 def _strip_markdown_inline(segment: str) -> str:
-    unlinked = STRIP_LINK_RE.sub(r"\1", segment)
+    uncommented = STRIP_HTML_COMMENT_RE.sub("", segment)
+    unlinked = STRIP_LINK_RE.sub(r"\1", uncommented)
     plain = STRIP_INLINE_MD_RE.sub("", unlinked)
     return unicodedata.normalize("NFC", plain)
 
@@ -119,7 +121,7 @@ def _extract_subject_numbers(cell_text: str, subject: str) -> list[str]:
         return []
     escaped_subject = re.escape(unicodedata.normalize("NFC", subject))
     pattern = re.compile(
-        rf"{escaped_subject}[^\d\n]{{0,18}}(?<!\d)(\d+(?:\.\d+){{0,2}})(?!\d)"
+        rf"{escaped_subject}[^\d\n+,;·|/]{{0,18}}(?<!\d)(\d+(?:\.\d+){{0,2}})(?!\d)"
         r"(?:개|규칙|종|건|편|권|스위트|배|%)?"
     )
     return [match.group(1) for match in pattern.finditer(plain)]

@@ -95,6 +95,7 @@ class TestSlotsAndClaimLint(unittest.TestCase):
                 "---\n\n"
                 "- **아키텍처**: `ArchUnit` (**20개 경계 규칙**)\n"
                 "- **프론트엔드**: `TypeScript 5.8`\n"
+                "- **기술 나열**: `Next.js 16 + React 19 + TypeScript + Tailwind CSS 4`\n"
                 "- **과거 비교**: 기존 ArchUnit 16규칙 대비 개선\n"
                 "- **무시 주석**: ArchUnit 12규칙 <!-- docsync:ignore claim=\"archunit\" reason=\"legacy quote\" -->\n"
                 "- 링크: [정상](docs/ok.md) · [깨짐](docs/missing.md)\n"

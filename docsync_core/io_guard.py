@@ -47,6 +47,9 @@ BLOCKED_EXACT_FILENAMES = frozenset(
 )
 BLOCKED_SUFFIXES = (".bak", ".legacy", ".pem", ".key", ".p12", ".pfx")
 SAFE_SINGLE_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+JACOCO_SAFE_DOCTYPE_RE = re.compile(
+    rb'<!DOCTYPE\s+report\s+PUBLIC\s+"-//JACOCO//DTD Report 1\.[01]//EN"\s+"report\.dtd"\s*>'
+)
 XML_FORBIDDEN_DECL_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 
@@ -228,12 +231,13 @@ def safe_parse_xml_bytes(
     max_depth: int = MAX_DEFAULT_XML_DEPTH,
 ) -> ET.Element:
     """Parse XML bytes while blocking DOCTYPE/ENTITY and bounding depth/elements."""
-    if XML_FORBIDDEN_DECL_RE.search(payload):
+    sanitized = JACOCO_SAFE_DOCTYPE_RE.sub(b"", payload, count=1)
+    if XML_FORBIDDEN_DECL_RE.search(sanitized):
         raise SecurityGuardError("XML DOCTYPE/ENTITY declarations are forbidden")
     depth = 0
     element_count = 0
     root_element: ET.Element | None = None
-    iterator = ET.iterparse(io.BytesIO(payload), events=("start", "end"))
+    iterator = ET.iterparse(io.BytesIO(sanitized), events=("start", "end"))
     for event_name, element in iterator:
         if event_name == "start":
             depth += 1
