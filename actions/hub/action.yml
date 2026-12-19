@@ -1,0 +1,49 @@
+# ---
+# title: docsync-action-hub
+# description: 제로 트러스트 다중 저장소 통합 허브 동기화·검증 복합 액션
+# authors: [coralstay, ai-antigravity]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-12-19'
+# updated_date: '2026-12-19'
+# ---
+name: docsync-hub
+description: Run zero-trust cross-repository hub aggregation or verification
+
+inputs:
+  target_path:
+    description: Hub repository directory
+    required: false
+    default: "."
+  workspace_root:
+    description: Directory containing cloned downstream repositories
+    required: true
+  check_only:
+    description: Verify hub without modifying files
+    required: false
+    default: "false"
+  git_show:
+    description: Read downstream facts via git show HEAD
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: Run docsync zero-trust hub
+      shell: bash
+      env:
+        DOCSYNC_TARGET_PATH: ${{ inputs.target_path }}
+        DOCSYNC_WORKSPACE_ROOT: ${{ inputs.workspace_root }}
+        DOCSYNC_CHECK_ONLY: ${{ inputs.check_only }}
+        DOCSYNC_GIT_SHOW: ${{ inputs.git_show }}
+      run: |
+        set -euo pipefail
+        ARGS=(hub "${DOCSYNC_TARGET_PATH}" --workspace-root "${DOCSYNC_WORKSPACE_ROOT}")
+        if [ "${DOCSYNC_CHECK_ONLY}" = "true" ]; then
+          ARGS+=(--check)
+        fi
+        if [ "${DOCSYNC_GIT_SHOW}" = "true" ]; then
+          ARGS+=(--git-show)
+        fi
+        python3 "${GITHUB_ACTION_PATH}/../../docsync.py" "${ARGS[@]}"

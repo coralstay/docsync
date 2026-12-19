@@ -1,0 +1,42 @@
+# ---
+# title: docsync-action-check
+# description: 풀 리퀘스트 필수 게이트용 docsync 오프라인 무결성·슬롯·배지·주장 린트 복합 액션
+# authors: [coralstay, ai-antigravity]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-12-19'
+# updated_date: '2026-12-19'
+# ---
+name: docsync-check
+description: Run fast (<5s) offline docsync integrity, slot, badge, tech-stack, and claim-lint checks
+
+inputs:
+  target_path:
+    description: Repository directory relative to GITHUB_WORKSPACE
+    required: false
+    default: "."
+  strict:
+    description: Fail on warnings as well as errors
+    required: false
+    default: "true"
+  output_format:
+    description: Output format (text, json, ndjson)
+    required: false
+    default: "text"
+
+runs:
+  using: composite
+  steps:
+    - name: Run docsync offline consistency check
+      shell: bash
+      env:
+        DOCSYNC_TARGET_PATH: ${{ inputs.target_path }}
+        DOCSYNC_STRICT: ${{ inputs.strict }}
+        DOCSYNC_FORMAT: ${{ inputs.output_format }}
+      run: |
+        set -euo pipefail
+        ARGS=(check "${DOCSYNC_TARGET_PATH}" --format "${DOCSYNC_FORMAT}")
+        if [ "${DOCSYNC_STRICT}" = "true" ]; then
+          ARGS+=(--strict)
+        fi
+        python3 "${GITHUB_ACTION_PATH}/../../docsync.py" "${ARGS[@]}"

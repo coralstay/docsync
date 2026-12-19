@@ -1,0 +1,21 @@
+# ---
+# title: docsync-pyproject
+# description: docsync 오프라인 결정론적 문서일치 엔진의 Ruff(Python 3.9+) 린터 설정
+# authors: [coralstay, ai-antigravity]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-12-19'
+# updated_date: '2026-12-19'
+# ---
+
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "I", "B", "UP", "C4", "RUF100"]
+ignore = ["ERA001"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["docsync_core", "tests"]

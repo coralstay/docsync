@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/evidence.v1.schema.json",
+  "title": "docsync Per-Collector Provenance and Evidence Manifest (v1)",
+  "description": "Separates volatile run metadata (digests, source, observed commit/date) from deterministic facts.v1.json.",
+  "type": "object",
+  "required": ["schema_version", "repository", "facts_sha256", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "facts_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "parser", "raw_path", "sha256", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+          "parser": { "type": "string" },
+          "raw_path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "source": { "type": "string", "enum": ["collected", "preserved"] },
+          "observed_commit_sha": { "type": "string" },
+          "observed_date": { "type": "string" },
+          "max_age_days": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

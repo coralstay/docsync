@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/facts.v1.schema.json",
+  "title": "docsync Deterministic Facts Ledger (v1)",
+  "description": "Pure canonical fact payload. Contains zero wall-clock timestamps, run IDs, durations, hostnames, or local absolute paths.",
+  "type": "object",
+  "required": ["schema_version", "repository", "license", "overall_status", "live_code", "snapshots"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "license": { "type": "string", "minLength": 1 },
+    "overall_status": { "type": "string", "enum": ["PASS", "WARN", "FAIL"] },
+    "live_code": { "type": "object" },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "title", "status", "metrics"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+          "kind": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "string", "enum": ["PASS", "WARN", "FAIL", "SKIP"] },
+          "metrics": { "type": "object" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+# ---
+# title: docsync-action-sync
+# description: 사실 원장·표준 VERIFICATION.md·기술 스택·슬롯·SVG 배지 일괄 동기화 복합 액션
+# authors: [coralstay, ai-antigravity]
+# license: AGPL-3.0-only
+# status: draft
+# created_date: '2026-12-19'
+# updated_date: '2026-12-19'
+# ---
+name: docsync-sync
+description: Build facts.v1.json, render unified docs, inject README slots, and generate offline SVG badges
+
+inputs:
+  target_path:
+    description: Repository directory relative to GITHUB_WORKSPACE
+    required: false
+    default: "."
+  commit_sha:
+    description: Optional observed commit SHA recorded in evidence.v1.json
+    required: false
+    default: ""
+  observed_date:
+    description: Optional YYYY-MM-DD observed date recorded in evidence.v1.json
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Run docsync offline sync
+      shell: bash
+      env:
+        DOCSYNC_TARGET_PATH: ${{ inputs.target_path }}
+        DOCSYNC_COMMIT_SHA: ${{ inputs.commit_sha }}
+        DOCSYNC_OBSERVED_DATE: ${{ inputs.observed_date }}
+      run: |
+        set -euo pipefail
+        ARGS=(sync "${DOCSYNC_TARGET_PATH}")
+        if [ -n "${DOCSYNC_COMMIT_SHA}" ]; then
+          ARGS+=(--commit-sha "${DOCSYNC_COMMIT_SHA}")
+        fi
+        if [ -n "${DOCSYNC_OBSERVED_DATE}" ]; then
+          ARGS+=(--observed-date "${DOCSYNC_OBSERVED_DATE}")
+        fi
+        python3 "${GITHUB_ACTION_PATH}/../../docsync.py" "${ARGS[@]}"

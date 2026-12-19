@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "repository": "coralstay/docsync",
+  "mode": "tool",
+  "live_code": {
+    "makefile_path": "Makefile",
+    "workflow_dir": ".github/workflows"
+  },
+  "badges": [
+    {
+      "output": "docs/badges/license.svg",
+      "label": "라이선스",
+      "value_template": "{license} · Output CC0-1.0",
+      "color": "#6e56cf"
+    },
+    {
+      "output": "docs/badges/status.svg",
+      "label": "문서일치",
+      "value_template": "{overall_status} · Offline Stdlib",
+      "color": "#1f883d"
+    }
+  ],
+  "claim_lint": {
+    "files": [
+      "README.md",
+      "LICENSE-OUTPUT-GRANT.md",
+      "docs/DOCUMENT_FORMAT_SPEC.md"
+    ],
+    "check_relative_links": true,
+    "check_make_targets": true,
+    "check_format_spec": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "include": [
+    "docsync.py",
+    "docsync_core/**",
+    "tests/**",
+    "actions/**",
+    "docs/**",
+    "pyproject.toml",
+    "Makefile",
+    "README.md",
+    "LICENSE-OUTPUT-GRANT.md",
+    ".github/**"
+  ],
+  "exclude": [
+    "schemas/**",
+    "**/*.bak",
+    "**/*.legacy",
+    "**/.legacy/**"
+  ]
+}

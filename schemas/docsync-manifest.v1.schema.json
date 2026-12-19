@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/docsync-manifest.v1.schema.json",
+  "title": "docsync Declarative Repository Manifest (v1)",
+  "description": "Pure declarative manifest for docsync. Contains zero executable shell commands, binary paths, or arbitrary regexes.",
+  "type": "object",
+  "required": ["schema_version", "repository", "mode"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "mode": { "type": "string", "enum": ["service", "tool", "hub", "archive"] },
+    "facts_output": { "type": "string", "default": "docs/docsync/facts.v1.json" },
+    "evidence_output": { "type": "string", "default": "docs/docsync/evidence.v1.json" },
+    "verification_doc": { "type": "string", "default": "docs/docsync/VERIFICATION.md" },
+    "legacy_dir": { "type": "string", "default": "docs/.legacy" },
+    "legacy_sources": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "live_code": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gradle_files": { "type": "array", "items": { "type": "string" } },
+        "package_json_files": { "type": "array", "items": { "type": "string" } },
+        "pyproject_files": { "type": "array", "items": { "type": "string" } },
+        "archunit_files": { "type": "array", "items": { "type": "string" } },
+        "tech_stack_catalog": { "type": "string" },
+        "makefile_path": { "type": "string" },
+        "workflow_dir": { "type": "string" }
+      }
+    },
+    "raw_collectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "parser", "raw_path", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+          "parser": {
+            "type": "string",
+            "enum": [
+              "junit_dir",
+              "junit_file",
+              "jacoco_xml",
+              "pitest_xml",
+              "coverage_py_json",
+              "mut_audit_json",
+              "vitest_json",
+              "ruff_json",
+              "gitleaks_json",
+              "trivy_config_json",
+              "helm_lint_json",
+              "kubeconform_json",
+              "terraform_validate_json",
+              "terraform_test_jsonl",
+              "actionlint_json",
+              "exit_code_json",
+              "ops_summary_json",
+              "cli_audit_json"
+            ]
+          },
+          "raw_path": { "type": "string" },
+          "title": { "type": "string" },
+          "min_score": { "type": "number" },
+          "max_age_days": { "type": "integer", "minimum": 1 },
+          "optional": { "type": "boolean" }
+        }
+      }
+    },
+    "tech_stack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "catalog_path": { "type": "string" },
+        "out_dir": { "type": "string" }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "bindings"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["template"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "enum": ["block", "inline"] },
+                "template": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "badges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["output", "label", "value_template", "color"],
+        "additionalProperties": false,
+        "properties": {
+          "output": { "type": "string" },
+          "label": { "type": "string" },
+          "value_template": { "type": "string" },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "label_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
+    },
+    "claim_lint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": { "type": "array", "items": { "type": "string" } },
+        "exempt_paths": { "type": "array", "items": { "type": "string" } },
+        "check_relative_links": { "type": "boolean" },
+        "check_make_targets": { "type": "boolean" },
+        "check_format_spec": { "type": "boolean" },
+        "numeric_claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "subject", "fact_key"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+              "subject": { "type": "string" },
+              "fact_key": { "type": "string" },
+              "mode": { "type": "string", "enum": ["exact", "version_major_minor", "version_major", "tolerance"] },
+              "tolerance": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "hub": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output_doc": { "type": "string" },
+        "summary_output": { "type": "string" },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["slug", "repository", "facts_relpath"],
+            "additionalProperties": false,
+            "properties": {
+              "slug": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+              "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+              "local_relpath": { "type": "string" },
+              "facts_relpath": { "type": "string" },
+              "evidence_relpath": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
