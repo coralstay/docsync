@@ -1,6 +1,6 @@
 # ---
 # title: docsync_core-facts
-# description: L1 2-평면 사실 원장(facts.v1.json + evidence.v1.json) 생성·원시 파일 재파싱 무결성 검증·템플릿 키 해석기
+# description: L1 2-평면 사실 원장(facts.v1.json + evidence.v1.json) 생성·원시 산출물 재파싱 무결성 검증·템플릿 해석기
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
 # status: draft
@@ -8,11 +8,11 @@
 # updated_date: '2026-12-19'
 # ---
 # [왜] 타임스탬프·실행 ID·호스트명이 facts.v1.json에 섞이면 매 실행마다 불필요한 diff가 발생하고,
-#   기존 --check는 원시 파일을 재파싱하지 않아 수치 위조를 통과시켰다.
-# [동작] live_code 추출기와 순수 오프라인 원시 파서를 실행해 순수 결정론적 facts.v1.json과
-#   수집기별 메타데이터 evidence.v1.json을 분리 생성하고, verify 시 원시 파일을 직접 재파싱해 대조한다.
+#   정규식 코드 추출은 구문 변형에 취약하다. 구조화된 원시 테스트 산출물(XML/JSON)만 재파싱해야 한다.
+# [동작] 순수 오프라인 원시 파서만 실행해 결정론적 facts.v1.json과 evidence.v1.json을 분리 생성하고,
+#   verify 시 원시 파일을 직접 재파싱해 위조 여부를 대조한다.
 # [확인] tests/test_facts_and_parsers.py에서 정상 수집·위조 탐지·유출 차단 테스트로 검증한다.
-# [한계] 오프라인 결정론을 위해 원시 도구를 직접 실행하지 않으며 이미 생성된 원시 파일만 파싱한다.
+# [한계] 오프라인 결정론을 위해 원시 도구를 직접 실행하지 않으며 이미 생성된 원시 XML/JSON만 파싱한다.
 
 """Two-plane facts ledger builder, re-parse verifier, and safe template resolver."""
 
@@ -29,7 +29,6 @@ from docsync_core.io_guard import (
     safe_load_json,
     sha256_bytes,
 )
-from docsync_core.live_code import collect_live_code_facts
 from docsync_core.models import (
     CollectorSpec,
     DocsyncManifest,
@@ -112,8 +111,7 @@ def build_facts_and_evidence(
     observed_commit_sha: str = "",
     observed_date: str = "",
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Collect live_code and offline raw snapshots into canonical facts and evidence."""
-    live_code = sanitize_json_value(collect_live_code_facts(repo_root, manifest.live_code))
+    """Collect offline structured raw snapshots into canonical facts and evidence."""
     snapshots: list[dict[str, Any]] = []
     evidence_entries: list[dict[str, Any]] = []
     for spec in sorted(manifest.raw_collectors, key=lambda item: item.collector_id):
@@ -149,7 +147,7 @@ def build_facts_and_evidence(
         "repository": manifest.repository,
         "license": manifest.repo_license,
         "overall_status": _compute_overall_status(snapshots),
-        "live_code": live_code,
+        "live_code": {},
         "snapshots": snapshots,
     }
     facts_text = canonical_json_text(facts_payload)
@@ -217,7 +215,7 @@ def _compare_evidence_entries(
 
 
 def verify_facts_integrity(repo_root: Path, manifest: DocsyncManifest) -> list[Finding]:
-    """Re-parse live_code and raw evidence offline and verify exact derivation."""
+    """Re-parse raw evidence offline and verify exact derivation of facts.v1.json."""
     findings: list[Finding] = []
     try:
         committed_facts = safe_load_json(repo_root, manifest.facts_output)
@@ -232,7 +230,7 @@ def verify_facts_integrity(repo_root: Path, manifest: DocsyncManifest) -> list[F
                 "ERROR",
                 manifest.facts_output,
                 1,
-                "Committed facts.v1.json does not match live_code and re-parsed raw evidence",
+                "Committed facts.v1.json does not match re-parsed raw evidence",
             )
         )
     evidence_version = (

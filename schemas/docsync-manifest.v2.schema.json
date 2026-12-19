@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/docsync-manifest.v2.schema.json",
+  "title": "docsync Declarative Repository Manifest (v2)",
+  "description": "Pure declarative manifest for docsync v2: project-type required document matrix, deterministic README 5-part format validation, and structured raw-artifact facts. Contains zero regex code extractors or prose numeric heuristics.",
+  "type": "object",
+  "required": ["schema_version", "repository", "project_type"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 2 },
+    "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "project_type": {
+      "type": "string",
+      "enum": [
+        "web_service",
+        "system_tool",
+        "cli_engine",
+        "verification_lab",
+        "research_archive",
+        "learning_track",
+        "meta_ops",
+        "profile_hub"
+      ]
+    },
+    "mode": { "type": "string", "enum": ["service", "tool", "hub", "archive"] },
+    "documents": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "not_applicable": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 8 }
+    },
+    "readme_format": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": { "type": "array", "items": { "type": "string" } },
+        "check_summary_card": { "type": "boolean", "default": true },
+        "check_relative_links": { "type": "boolean", "default": true },
+        "check_tables": { "type": "boolean", "default": true },
+        "min_doc_chars": { "type": "integer", "minimum": 1, "default": 40 }
+      }
+    },
+    "facts_output": { "type": "string", "default": "docs/docsync/facts.v1.json" },
+    "evidence_output": { "type": "string", "default": "docs/docsync/evidence.v1.json" },
+    "verification_doc": { "type": "string", "default": "docs/docsync/VERIFICATION.md" },
+    "legacy_dir": { "type": "string", "default": "docs/.legacy" },
+    "legacy_sources": { "type": "array", "items": { "type": "string" } },
+    "raw_collectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "parser", "raw_path", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+          "parser": {
+            "type": "string",
+            "enum": [
+              "junit_dir",
+              "junit_file",
+              "jacoco_xml",
+              "pitest_xml",
+              "coverage_py_json",
+              "mut_audit_json",
+              "vitest_json",
+              "ruff_json",
+              "gitleaks_json",
+              "trivy_config_json",
+              "helm_lint_json",
+              "kubeconform_json",
+              "terraform_validate_json",
+              "terraform_test_jsonl",
+              "actionlint_json",
+              "exit_code_json",
+              "ops_summary_json",
+              "cli_audit_json"
+            ]
+          },
+          "raw_path": { "type": "string" },
+          "title": { "type": "string" },
+          "min_score": { "type": "number" },
+          "max_age_days": { "type": "integer", "minimum": 1 },
+          "optional": { "type": "boolean" }
+        }
+      }
+    },
+    "tech_stack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "catalog_path": { "type": "string" },
+        "out_dir": { "type": "string" }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "bindings"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "bindings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["template"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "enum": ["block", "inline"] },
+                "template": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "badges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["output", "label", "value_template", "color"],
+        "additionalProperties": false,
+        "properties": {
+          "output": { "type": "string" },
+          "label": { "type": "string" },
+          "value_template": { "type": "string" },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "label_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
+    },
+    "hub": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output_doc": { "type": "string" },
+        "summary_output": { "type": "string" },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["slug", "repository", "facts_relpath"],
+            "additionalProperties": false,
+            "properties": {
+              "slug": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+              "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+              "local_relpath": { "type": "string" },
+              "facts_relpath": { "type": "string" },
+              "evidence_relpath": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

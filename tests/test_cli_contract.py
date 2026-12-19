@@ -71,7 +71,7 @@ class TestCliContract(unittest.TestCase):
         ndjson_result = _run_cli("schema", "--format", "ndjson")
         self.assertEqual(ndjson_result.returncode, 0)
         lines = [json.loads(line) for line in ndjson_result.stdout.splitlines() if line.strip()]
-        self.assertGreaterEqual(len(lines), 3)
+        self.assertGreaterEqual(len(lines), 4)
 
     def test_broken_pipe_exits_141_without_stderr(self) -> None:
         read_fd, write_fd = os.pipe()
@@ -97,13 +97,20 @@ class TestCliContract(unittest.TestCase):
             (root / "raw").mkdir()
             (root / "raw/gitleaks.json").write_text("[]\n", encoding="utf-8")
             (root / "README.md").write_text(
-                "# Demo\n\n<!-- ds:secrets -->`stale`<!-- /ds:secrets -->\n",
+                "# Demo\n\n"
+                "이 저장소는 종단 간 동기화·검증·배지 계약을 검증하는 데모 저장소이며 모든 문서를 포함합니다.\n\n"
+                "<!-- ds:secrets -->`stale`<!-- /ds:secrets -->\n",
                 encoding="utf-8",
             )
             manifest = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "repository": "coralstay/e2e-demo",
-                "mode": "tool",
+                "project_type": "meta_ops",
+                "documents": {
+                    "security": "README.md",
+                    "docs_index": "README.md",
+                },
+                "readme_format": {"check_summary_card": False},
                 "raw_collectors": [
                     {"id": "gitleaks", "parser": "gitleaks_json", "raw_path": "raw/gitleaks.json", "title": "Gitleaks"}
                 ],

@@ -1,6 +1,6 @@
 # ---
 # title: docsync_core-manifest
-# description: 선언적 .docsync.json 매니페스트 로더·허용 목록 검증기 및 대상 저장소 루트 LICENSE 자동 감지기
+# description: 선언적 .docsync.json 매니페스트 v2(v1 과도기 호환) 로더·허용 목록 검증기 및 LICENSE 자동 감지기
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
 # status: draft
@@ -10,10 +10,10 @@
 # [왜] .docsync.json에 셸 명령·바이너리 경로·임의 정규식이 들어가면 신뢰할 수 없는 풀 리퀘스트를 통해
 #   지속적 통합 내 임의 코드 실행으로 이어진다. 허용된 선언적 키만 엄격히 통과시키고 대상 저장소의
 #   실제 루트 LICENSE를 자동 승계해야 한다.
-# [동작] .docsync.json을 safe_load_json으로 읽어 최상위·하위 허용 키와 정규식 형식을 검증하고
-#   DocsyncManifest 불변 객체를 반환한다.
-# [확인] tests/test_io_guard_and_security.py와 tests/test_facts_and_parsers.py로 검증한다.
-# [한계] 매니페스트 스키마 버전 1만 지원하며 선언되지 않은 확장 키는 실패 닫힘(fail-closed)으로 거부한다.
+# [동작] .docsync.json을 safe_load_json으로 읽어 v2(project_type·documents·not_applicable·readme_format)
+#   및 v1 과도기 매니페스트를 검증해 DocsyncManifest 불변 객체를 반환한다.
+# [확인] tests/test_io_guard_and_security.py와 tests/test_doc_matrix_and_format.py로 검증한다.
+# [한계] v1의 live_code·numeric_claims·check_make_targets 키는 파싱 오류만 방지하고 실행하지 않는다.
 
 """Declarative .docsync.json manifest loader, validator, and license detector."""
 
@@ -29,10 +29,11 @@ from docsync_core.models import (
     CollectorSpec,
     DocsyncManifest,
     HubSourceSpec,
-    NumericClaimSpec,
+    ReadmeFormatSpec,
     SlotBinding,
     SlotFileSpec,
 )
+from docsync_core.project_types import VALID_DOC_ROLES, VALID_PROJECT_TYPES
 
 REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 IDENTIFIER_RE = re.compile(r"^[a-z0-9_.-]+$")
@@ -60,28 +61,29 @@ VALID_PARSERS = frozenset(
         "cli_audit_json",
     }
 )
-ALLOWED_TOP_KEYS = frozenset(
+ALLOWED_V2_TOP_KEYS = frozenset(
     {
         "schema_version",
         "repository",
         "mode",
+        "project_type",
+        "documents",
+        "not_applicable",
+        "readme_format",
         "facts_output",
         "evidence_output",
         "verification_doc",
         "legacy_dir",
         "legacy_sources",
-        "live_code",
         "raw_collectors",
         "tech_stack",
         "slots",
         "badges",
-        "claim_lint",
         "hub",
     }
 )
-
-
-ALLOWED_LIVE_CODE_KEYS = frozenset(
+ALLOWED_V1_LEGACY_KEYS = ALLOWED_V2_TOP_KEYS | frozenset({"live_code", "claim_lint"})
+ALLOWED_V1_LIVE_KEYS = frozenset(
     {
         "gradle_files",
         "package_json_files",
@@ -92,8 +94,7 @@ ALLOWED_LIVE_CODE_KEYS = frozenset(
         "workflow_dir",
     }
 )
-ALLOWED_TECH_STACK_KEYS = frozenset({"catalog_path", "out_dir"})
-ALLOWED_CLAIM_LINT_KEYS = frozenset(
+ALLOWED_V1_CLAIM_KEYS = frozenset(
     {
         "files",
         "exempt_paths",
@@ -102,6 +103,10 @@ ALLOWED_CLAIM_LINT_KEYS = frozenset(
         "check_format_spec",
         "numeric_claims",
     }
+)
+ALLOWED_TECH_STACK_KEYS = frozenset({"catalog_path", "out_dir"})
+ALLOWED_README_FORMAT_KEYS = frozenset(
+    {"files", "check_summary_card", "check_relative_links", "check_tables", "min_doc_chars"}
 )
 
 
@@ -243,28 +248,59 @@ def _parse_hub_sources(raw_hub: dict[str, Any]) -> tuple[str, str, tuple[HubSour
     )
 
 
-def parse_numeric_claims(claim_lint: dict[str, Any]) -> tuple[NumericClaimSpec, ...]:
-    """Validate and convert numeric_claims list inside claim_lint config."""
-    allowed = frozenset({"id", "subject", "fact_key", "mode", "tolerance"})
-    valid_modes = frozenset({"exact", "version_major_minor", "version_major", "tolerance"})
-    claims: list[NumericClaimSpec] = []
-    for item in claim_lint.get("numeric_claims") or []:
-        if not isinstance(item, dict):
-            raise SecurityGuardError("numeric_claims entry must be an object")
-        _require_allowed_keys(item, allowed, "claim_lint.numeric_claims[]")
-        mode = str(item.get("mode") or "exact")
-        if mode not in valid_modes:
-            raise SecurityGuardError(f"Invalid numeric claim mode: {mode}")
-        claims.append(
-            NumericClaimSpec(
-                claim_id=str(item.get("id") or ""),
-                subject=str(item.get("subject") or ""),
-                fact_key=str(item.get("fact_key") or ""),
-                mode=mode,
-                tolerance=float(item.get("tolerance", 0.0)),
-            )
+def _parse_role_mapping(raw_map: Any, section: str) -> dict[str, str]:
+    if not raw_map:
+        return {}
+    if not isinstance(raw_map, dict):
+        raise SecurityGuardError(f"{section} must be an object")
+    cleaned: dict[str, str] = {}
+    for role, value in sorted(raw_map.items()):
+        role_key = str(role)
+        if role_key not in VALID_DOC_ROLES:
+            raise SecurityGuardError(f"Unknown document role in {section}: {role_key}")
+        if not isinstance(value, str) or not value.strip():
+            raise SecurityGuardError(f"Empty value for role '{role_key}' in {section}")
+        cleaned[role_key] = value.strip()
+    return cleaned
+
+
+def _validate_legacy_v1_sections(raw: dict[str, Any]) -> None:
+    raw_live = raw.get("live_code") or {}
+    if not isinstance(raw_live, dict):
+        raise SecurityGuardError("live_code must be an object")
+    _require_allowed_keys(raw_live, ALLOWED_V1_LIVE_KEYS, "live_code")
+    raw_claim = raw.get("claim_lint") or {}
+    if not isinstance(raw_claim, dict):
+        raise SecurityGuardError("claim_lint must be an object")
+    _require_allowed_keys(raw_claim, ALLOWED_V1_CLAIM_KEYS, "claim_lint")
+
+
+def _parse_readme_format(raw: dict[str, Any], schema_version: int) -> ReadmeFormatSpec:
+    if schema_version == 1 and "readme_format" not in raw:
+        _validate_legacy_v1_sections(raw)
+        raw_claim = raw.get("claim_lint") or {}
+        files = tuple(str(item) for item in (raw_claim.get("files") or ()))
+        return ReadmeFormatSpec(
+            files=files,
+            check_summary_card=False,
+            check_relative_links=bool(raw_claim.get("check_relative_links", True)),
+            check_tables=True,
         )
-    return tuple(claims)
+    raw_fmt = raw.get("readme_format") or {}
+    if not isinstance(raw_fmt, dict):
+        raise SecurityGuardError("readme_format must be an object")
+    _require_allowed_keys(raw_fmt, ALLOWED_README_FORMAT_KEYS, "readme_format")
+    files = tuple(str(item) for item in (raw_fmt.get("files") or ["README.md"]))
+    min_chars = int(raw_fmt.get("min_doc_chars", 40))
+    if min_chars < 1:
+        raise SecurityGuardError("readme_format.min_doc_chars must be >= 1")
+    return ReadmeFormatSpec(
+        files=files,
+        check_summary_card=bool(raw_fmt.get("check_summary_card", True)),
+        check_relative_links=bool(raw_fmt.get("check_relative_links", True)),
+        check_tables=bool(raw_fmt.get("check_tables", True)),
+        min_doc_chars=min_chars,
+    )
 
 
 def _str_or_default(mapping: dict[str, Any], key: str, default: str) -> str:
@@ -272,45 +308,61 @@ def _str_or_default(mapping: dict[str, Any], key: str, default: str) -> str:
     return str(raw) if raw else default
 
 
-def _validate_nested_sections(raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str], dict[str, Any]]:
-    raw_live = raw.get("live_code") or {}
-    if not isinstance(raw_live, dict):
-        raise SecurityGuardError("live_code must be an object")
-    _require_allowed_keys(raw_live, ALLOWED_LIVE_CODE_KEYS, "live_code")
+def _infer_mode_from_project_type(project_type: str) -> str:
+    if project_type == "profile_hub":
+        return "hub"
+    if project_type == "web_service":
+        return "service"
+    if project_type in {"research_archive", "learning_track"}:
+        return "archive"
+    return "tool"
+
+
+def _build_manifest_object(
+    raw: dict[str, Any], repo_license: str, schema_version: int, project_type: str, mode: str
+) -> DocsyncManifest:
+    hub_doc, hub_summary, hub_sources = _parse_hub_sources(raw.get("hub") or {})
     raw_tech = raw.get("tech_stack") or {}
     if not isinstance(raw_tech, dict):
         raise SecurityGuardError("tech_stack must be an object")
     _require_allowed_keys(raw_tech, ALLOWED_TECH_STACK_KEYS, "tech_stack")
-    raw_claim = raw.get("claim_lint") or {}
-    if not isinstance(raw_claim, dict):
-        raise SecurityGuardError("claim_lint must be an object")
-    _require_allowed_keys(raw_claim, ALLOWED_CLAIM_LINT_KEYS, "claim_lint")
-    parse_numeric_claims(raw_claim)
-    return dict(raw_live), {str(key): str(item) for key, item in raw_tech.items()}, dict(raw_claim)
-
-
-def _build_manifest_object(raw: dict[str, Any], repo_license: str) -> DocsyncManifest:
-    hub_doc, hub_summary, hub_sources = _parse_hub_sources(raw.get("hub") or {})
-    live_code, tech_stack, claim_lint = _validate_nested_sections(raw)
     return DocsyncManifest(
         repository=str(raw["repository"]),
-        mode=str(raw["mode"]),
+        mode=mode,
         repo_license=repo_license,
+        schema_version=schema_version,
+        project_type=project_type,
+        documents=_parse_role_mapping(raw.get("documents"), "documents"),
+        not_applicable=_parse_role_mapping(raw.get("not_applicable"), "not_applicable"),
+        readme_format=_parse_readme_format(raw, schema_version),
         facts_output=_str_or_default(raw, "facts_output", "docs/docsync/facts.v1.json"),
         evidence_output=_str_or_default(raw, "evidence_output", "docs/docsync/evidence.v1.json"),
         verification_doc=_str_or_default(raw, "verification_doc", "docs/docsync/VERIFICATION.md"),
         legacy_dir=_str_or_default(raw, "legacy_dir", "docs/.legacy"),
         legacy_sources=tuple(str(entry) for entry in (raw.get("legacy_sources") or [])),
-        live_code=live_code,
         raw_collectors=_parse_collectors(raw.get("raw_collectors") or []),
-        tech_stack=tech_stack,
+        tech_stack={str(key): str(item) for key, item in raw_tech.items()},
         slots=_parse_slots(raw.get("slots") or []),
         badges=_parse_badges(raw.get("badges") or []),
-        claim_lint=claim_lint,
         hub_output_doc=hub_doc,
         hub_summary_output=hub_summary,
         hub_sources=hub_sources,
     )
+
+
+def _resolve_project_type_and_mode(raw: dict[str, Any], version: int) -> tuple[str, str]:
+    project_type = str(raw.get("project_type") or "")
+    if version == 2:
+        if project_type not in VALID_PROJECT_TYPES:
+            raise SecurityGuardError(f"Manifest v2 requires valid project_type: {project_type}")
+        mode = str(raw.get("mode") or _infer_mode_from_project_type(project_type))
+    else:
+        if project_type and project_type not in VALID_PROJECT_TYPES:
+            raise SecurityGuardError(f"Invalid project_type: {project_type}")
+        mode = str(raw.get("mode") or "")
+    if mode not in VALID_MODES:
+        raise SecurityGuardError(f"Invalid manifest mode: {mode}")
+    return project_type, mode
 
 
 def load_manifest(repo_root: Path, manifest_relpath: str = ".docsync.json") -> DocsyncManifest:
@@ -318,12 +370,13 @@ def load_manifest(repo_root: Path, manifest_relpath: str = ".docsync.json") -> D
     raw = safe_load_json(repo_root, manifest_relpath)
     if not isinstance(raw, dict):
         raise SecurityGuardError("Manifest top-level must be a JSON object")
-    _require_allowed_keys(raw, ALLOWED_TOP_KEYS, manifest_relpath)
     version = raw.get("schema_version")
-    if type(version) is not int or version != 1:
-        raise SecurityGuardError("Manifest schema_version must equal integer 1")
+    if type(version) is not int or version not in (1, 2):
+        raise SecurityGuardError("Manifest schema_version must be integer 1 or 2")
+    allowed_top = ALLOWED_V2_TOP_KEYS if version == 2 else ALLOWED_V1_LEGACY_KEYS
+    _require_allowed_keys(raw, allowed_top, manifest_relpath)
     repository = str(raw.get("repository") or "")
-    mode = str(raw.get("mode") or "")
-    if not REPO_SLUG_RE.match(repository) or mode not in VALID_MODES:
-        raise SecurityGuardError(f"Invalid repository or mode: {repository} / {mode}")
-    return _build_manifest_object(raw, detect_repo_license(repo_root))
+    if not REPO_SLUG_RE.match(repository):
+        raise SecurityGuardError(f"Invalid repository slug: {repository}")
+    project_type, mode = _resolve_project_type_and_mode(raw, version)
+    return _build_manifest_object(raw, detect_repo_license(repo_root), version, project_type, mode)

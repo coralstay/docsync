@@ -114,10 +114,19 @@ class TestTechStackAndHub(unittest.TestCase):
             hub_repo = workspace / ".github-profile"
             hub_repo.mkdir()
             (hub_repo / "LICENSE").write_text("GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3\n", encoding="utf-8")
+            (hub_repo / "README.md").write_text(
+                "# coralstay\n\n"
+                "- [통합 허브](docs/docsync/HUB.md) · [문서](docs/docsync/HUB.md)\n",
+                encoding="utf-8",
+            )
             hub_manifest = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "repository": "coralstay/coralstay",
-                "mode": "hub",
+                "project_type": "profile_hub",
+                "documents": {
+                    "verification_hub": "docs/docsync/HUB.md",
+                    "docs_index": "docs/docsync/HUB.md",
+                },
                 "hub": {
                     "output_doc": "docs/docsync/HUB.md",
                     "summary_output": "docs/docsync/hub-summary.v1.json",

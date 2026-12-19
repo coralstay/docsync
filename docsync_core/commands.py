@@ -1,6 +1,6 @@
 # ---
 # title: docsync_core-commands
-# description: docsync 하위 명령 실행 오케스트레이터(status·sync·check·lint·badges·hub·archive-legacy·schema)
+# description: docsync 하위 명령 실행 오케스트레이터(status·sync·check·lint·scaffold·badges·hub·archive-legacy·schema)
 # authors: [coralstay, ai-antigravity]
 # license: AGPL-3.0-only
 # status: draft
@@ -9,8 +9,8 @@
 # ---
 # [왜] CLI 인자 파서(cli.py)와 각 하위 명령의 도메인 조율 로직을 분리해 팬아웃(arch-fitness FF-06)과
 #   함수 복잡도를 낮게 유지하고 각 명령의 판정(PASS/WARN/FAIL)을 일관되게 산출한다.
-# [동작] 매니페스트 로드 후 collect·render·slot-inject·badge·claim-lint·hub·legacy 아카이브를
-#   오프라인 결정론적으로 실행하고 (verdict, summary, items, exit_code) 튜플을 반환한다.
+# [동작] 매니페스트 로드 후 원시 수집·렌더링·슬롯·배지·README/문서 매트릭스 검증·스캐폴딩·허브·
+#   레거시 아카이브를 오프라인 결정론적으로 실행하고 (verdict, summary, items, exit_code)를 반환한다.
 # [확인] tests/test_cli_contract.py 및 전체 통합 테스트 스위트로 검증한다.
 # [한계] 원격 네트워크 호출은 수행하지 않으며 오프라인 파일·원시 증거·매니페스트만 처리한다.
 
@@ -21,7 +21,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from docsync_core.claim_lint import lint_repository_claims
 from docsync_core.facts import (
     build_facts_and_evidence,
     render_template_from_facts,
@@ -34,6 +33,7 @@ from docsync_core.legacy import archive_legacy_docs
 from docsync_core.manifest import detect_repo_license, load_manifest
 from docsync_core.markdown_slots import apply_slots_to_text, check_slots_drift
 from docsync_core.models import DocsyncManifest, Finding
+from docsync_core.readme_format import lint_repository_format, scaffold_repository_docs
 from docsync_core.reports_render import write_or_check_verification_doc
 from docsync_core.svg_badge import render_svg_badge
 from docsync_core.tech_stack import sync_or_check_tech_stack
@@ -125,8 +125,11 @@ def run_status(repo_root: Path) -> CommandOutcome:
     items: list[dict[str, Any]] = []
     if has_manifest:
         manifest = load_manifest(repo_root)
+        summary["schema_version"] = manifest.schema_version
         summary["repository"] = manifest.repository
         summary["mode"] = manifest.mode
+        summary["project_type"] = manifest.project_type
+        summary["documents"] = len(manifest.documents)
         summary["collectors"] = len(manifest.raw_collectors)
         summary["slot_files"] = len(manifest.slots)
         summary["badges"] = len(manifest.badges)
@@ -161,14 +164,14 @@ def run_sync(
     )
     write_facts_and_evidence(repo_root, manifest, facts, evidence)
     findings: list[Finding] = []
-    if manifest.raw_collectors or manifest.live_code:
+    if manifest.raw_collectors or manifest.documents.get("verification") == manifest.verification_doc:
         findings.extend(
             write_or_check_verification_doc(repo_root, manifest, facts, evidence, check_only=False)
         )
     findings.extend(sync_or_check_tech_stack(repo_root, manifest, check_only=False))
     findings.extend(_sync_or_check_slots(repo_root, manifest, facts, check_only=False))
     findings.extend(_sync_or_check_badges(repo_root, manifest, facts, check_only=False))
-    findings.extend(lint_repository_claims(repo_root, manifest, facts))
+    findings.extend(lint_repository_format(repo_root, manifest))
     verdict, exit_code = _verdict_from_findings(findings, strict=True)
     summary = {
         "repository": manifest.repository,
@@ -186,14 +189,14 @@ def _run_hub_offline_check(
     if hub_summary:
         findings.extend(_sync_or_check_slots(repo_root, manifest, hub_summary, check_only=True))
         findings.extend(_sync_or_check_badges(repo_root, manifest, hub_summary, check_only=True))
-        findings.extend(lint_repository_claims(repo_root, manifest, hub_summary))
+        findings.extend(lint_repository_format(repo_root, manifest))
     verdict, exit_code = _verdict_from_findings(findings, strict=strict)
     summary = {"repository": manifest.repository, "findings": len(findings), "strict": strict}
     return verdict, summary, [item.to_dict() for item in findings], exit_code
 
 
 def run_check(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
-    """Run fast offline integrity, re-parse, slot, badge, tech-stack, and claim checks."""
+    """Run offline integrity, re-parse, slot, badge, document-matrix, and README format checks."""
     manifest = load_manifest(repo_root)
     if manifest.mode == "hub":
         return _run_hub_offline_check(repo_root, manifest, strict=strict)
@@ -206,14 +209,14 @@ def run_check(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
         return verdict, {"repository": manifest.repository, "findings": len(findings)}, [
             item.to_dict() for item in findings
         ], exit_code
-    if manifest.raw_collectors or manifest.live_code:
+    if manifest.raw_collectors or manifest.documents.get("verification") == manifest.verification_doc:
         findings.extend(
             write_or_check_verification_doc(repo_root, manifest, facts, evidence, check_only=True)
         )
     findings.extend(sync_or_check_tech_stack(repo_root, manifest, check_only=True))
     findings.extend(_sync_or_check_slots(repo_root, manifest, facts, check_only=True))
     findings.extend(_sync_or_check_badges(repo_root, manifest, facts, check_only=True))
-    findings.extend(lint_repository_claims(repo_root, manifest, facts))
+    findings.extend(lint_repository_format(repo_root, manifest))
     verdict, exit_code = _verdict_from_findings(findings, strict=strict)
     summary = {
         "repository": manifest.repository,
@@ -224,13 +227,9 @@ def run_check(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
 
 
 def run_lint(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
-    """Run prose claim reconciliation, link, make-target, and format linting."""
+    """Run deterministic README format, relative-link, table, and document-matrix linting."""
     manifest = load_manifest(repo_root)
-    if manifest.mode == "hub":
-        facts = safe_load_json(repo_root, manifest.hub_summary_output)
-    else:
-        facts, _ = build_facts_and_evidence(repo_root, manifest)
-    findings = lint_repository_claims(repo_root, manifest, facts)
+    findings = lint_repository_format(repo_root, manifest)
     verdict, exit_code = _verdict_from_findings(findings, strict=strict)
     return (
         verdict,
@@ -238,6 +237,23 @@ def run_lint(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
         [item.to_dict() for item in findings],
         exit_code,
     )
+
+
+def run_scaffold(repo_root: Path, *, write_missing: bool = False) -> CommandOutcome:
+    """Propose canonical README 5-part skeleton and optionally create missing doc stubs."""
+    manifest = load_manifest(repo_root)
+    skeleton, doc_items = scaffold_repository_docs(repo_root, manifest, write_missing=write_missing)
+    created_count = sum(1 for item in doc_items if item.get("created"))
+    missing_count = sum(1 for item in doc_items if not item.get("exists"))
+    summary = {
+        "repository": manifest.repository,
+        "project_type": manifest.project_type,
+        "write_missing": write_missing,
+        "created_stubs": created_count,
+        "missing_docs": missing_count,
+        "readme_skeleton": skeleton,
+    }
+    return "PASS", summary, doc_items, 0
 
 
 def run_badges(repo_root: Path, *, check_only: bool = False) -> CommandOutcome:

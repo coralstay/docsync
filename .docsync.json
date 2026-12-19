@@ -1,10 +1,27 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "repository": "coralstay/docsync",
-  "mode": "tool",
-  "live_code": {
-    "makefile_path": "Makefile",
-    "workflow_dir": ".github/workflows"
+  "project_type": "cli_engine",
+  "documents": {
+    "architecture": "docs/DOCUMENT_FORMAT_SPEC.md",
+    "cli_contract": "schemas/",
+    "cicd": ".github/workflows/ci.yml",
+    "security": "docs/SECURITY_BOUNDARY.md",
+    "docs_index": "docs/",
+    "verification": "docs/docsync/VERIFICATION.md",
+    "references": "references/README.md"
+  },
+  "readme_format": {
+    "files": [
+      "README.md",
+      "LICENSE-OUTPUT-GRANT.md",
+      "docs/DOCUMENT_FORMAT_SPEC.md",
+      "docs/SECURITY_BOUNDARY.md",
+      "references/README.md"
+    ],
+    "check_summary_card": true,
+    "check_relative_links": true,
+    "check_tables": true
   },
   "slots": [
     {
@@ -12,7 +29,7 @@
       "bindings": {
         "docsync.summary": {
           "kind": "block",
-          "template": "> **단일 정본 자체 검증 요약 (`docsync v1`)**: 종합 판정 **`{overall_status}`** · 라이선스 **`{license}`** (출력물 `CC0-1.0`) · 오프라인 Python 3.9+ 표준 라이브러리 전용 — [자체 검증 메타 리포트](docs/docsync/VERIFICATION.md) · [표준 문서 포맷 명세](docs/DOCUMENT_FORMAT_SPEC.md)"
+          "template": "> **단일 정본 자체 검증 요약 (`docsync v2`)**: 종합 판정 **`{overall_status}`** · 라이선스 **`{license}`** (출력물 `CC0-1.0`) · 오프라인 Python 3.9+ 표준 라이브러리 전용 — [자체 검증 메타 리포트](docs/docsync/VERIFICATION.md) · [표준 문서 포맷 명세](docs/DOCUMENT_FORMAT_SPEC.md)"
         }
       }
     }
@@ -30,15 +47,5 @@
       "value_template": "{overall_status} · Offline Stdlib",
       "color": "#1f883d"
     }
-  ],
-  "claim_lint": {
-    "files": [
-      "README.md",
-      "LICENSE-OUTPUT-GRANT.md",
-      "docs/DOCUMENT_FORMAT_SPEC.md"
-    ],
-    "check_relative_links": true,
-    "check_make_targets": true,
-    "check_format_spec": true
-  }
+  ]
 }

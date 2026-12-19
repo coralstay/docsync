@@ -9,7 +9,7 @@
 # ---
 # [왜] 사람·지속적 통합·에이전트가 동일한 표준 6절 도움말·종료 코드(0/1/2/130/141)·
 #   6키 JSON 봉투 계약으로 docsync를 호출할 수 있어야 한다.
-# [동작] 하위 명령(status·sync·check·lint·badges·hub·archive-legacy·schema)을 파싱해
+# [동작] 하위 명령(status·sync·check·lint·scaffold·badges·hub·archive-legacy·schema)을 파싱해
 #   commands 모듈로 위임하고 render_cli로 출력한다.
 # [확인] tests/test_cli_contract.py 및 cli-audit --strict --help-contract --broken-pipe로 검증한다.
 # [한계] 표준 입력 파이프(--from-stdin)는 향후 확장 대상이며 현재는 대상 저장소 경로 인자를 받는다.
@@ -31,6 +31,7 @@ from docsync_core.commands import (
     run_check,
     run_hub,
     run_lint,
+    run_scaffold,
     run_schema,
     run_status,
     run_sync,
@@ -40,7 +41,7 @@ from docsync_core.render_cli import emit_output, silence_broken_pipe
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
-HELP_TEXT = """docsync - offline deterministic documentation consistency engine
+HELP_TEXT = """docsync - offline deterministic documentation format, matrix, and facts engine
 
 Usage:
   docsync <command> [path] [options]
@@ -50,6 +51,7 @@ Examples:
   docsync sync .
   docsync check . --strict --json
   docsync lint . --strict
+  docsync scaffold . --json
   docsync badges . --check
   docsync hub . --workspace-root .. --check
   docsync archive-legacy . --dry-run
@@ -58,8 +60,9 @@ Examples:
 Commands:
   status          Inspect repository .docsync.json readiness (read-only)
   sync            Build facts.v1.json, render canonical docs, inject slots, generate SVG badges
-  check           Verify raw re-parse integrity, slots, badges, tech-stack, and claims offline
-  lint            Run prose claim reconciliation, link, make-target, and format spec checks
+  check           Verify raw re-parse integrity, slots, badges, document matrix, and README format
+  lint            Run deterministic README 5-part format, table, relative-link, and doc-matrix checks
+  scaffold        Propose canonical README 5-part skeleton and optionally create missing doc stubs
   badges          Generate or verify offline deterministic SVG badges
   hub             Aggregate or verify cross-repository zero-trust verification hub
   archive-legacy  Archive pre-docsync documents safely under .legacy/
@@ -72,6 +75,7 @@ Options:
   --json                     Shortcut for --format json (6-key cli-envelope.v1)
   --strict                   Treat warnings as failures (exit 1)
   --check                    Verify outputs without modifying disk (badges/hub)
+  --write-missing            Create missing doc stubs exclusively (O_EXCL) during scaffold
   --dry-run                  Preview archive-legacy operations without modifying disk
   --move                     Move instead of copy during archive-legacy
   --force                    Overwrite existing .legacy archive target
@@ -115,6 +119,12 @@ def build_parser() -> argparse.ArgumentParser:
         child.add_argument("path", nargs="?", default=".")
         child.add_argument("-h", "--help", dest="show_help", action="store_true", default=argparse.SUPPRESS)
         _add_shared_flags(child, suppress_defaults=True)
+
+    scaffold_parser = sub.add_parser("scaffold", add_help=False)
+    scaffold_parser.add_argument("path", nargs="?", default=".")
+    scaffold_parser.add_argument("--write-missing", action="store_true")
+    scaffold_parser.add_argument("-h", "--help", dest="show_help", action="store_true", default=argparse.SUPPRESS)
+    _add_shared_flags(scaffold_parser, suppress_defaults=True)
 
     sync_parser = sub.add_parser("sync", add_help=False)
     sync_parser.add_argument("path", nargs="?", default=".")
@@ -170,6 +180,8 @@ def _dispatch(parsed: argparse.Namespace) -> CommandOutcome:
         return run_check(repo_root, strict=bool(parsed.strict))
     if command == "lint":
         return run_lint(repo_root, strict=bool(parsed.strict))
+    if command == "scaffold":
+        return run_scaffold(repo_root, write_missing=bool(parsed.write_missing))
     if command == "badges":
         return run_badges(repo_root, check_only=bool(parsed.check_only))
     if command == "hub":
