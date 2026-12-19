@@ -182,18 +182,20 @@ def render_hub_markdown(
         lic = escape_markdown_cell(str(repo["license"]))
         digest = str(repo.get("facts_sha256", ""))[:16]
         lines.append(f"| **{slug}** | `{lic}` | `{repo['overall_status']}` | `{passed}/{len(snaps)}` | `{digest}...` |")
-    for repo in repos:
+    for index, repo in enumerate(repos, start=2):
         slug = escape_markdown_cell(str(repo["slug"]))
+        snaps = repo.get("snapshots") or []
+        lines.extend(["", f"## {index}. `{slug}` 상세 스냅샷", ""])
+        if not snaps:
+            lines.append("- *(원시 스냅샷 수집기 없음 — 실시간 코드·매니페스트 검증 모드)*")
+            continue
         lines.extend(
             [
-                "",
-                f"## 2. `{slug}` 상세 스냅샷",
-                "",
                 "| 검증 항목 | 판정 | 기계 추출 수치 |",
                 "| :--- | :---: | :--- |",
             ]
         )
-        for snap in repo.get("snapshots") or []:
+        for snap in snaps:
             title = escape_markdown_cell(str(snap.get("title") or snap.get("id")))
             summary = escape_markdown_cell(
                 format_snapshot_summary(str(snap.get("kind", "")), snap.get("metrics") or {})
