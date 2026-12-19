@@ -186,8 +186,12 @@ def _compare_evidence_entries(
     evidence_path: str,
 ) -> list[Finding]:
     findings: list[Finding] = []
-    committed_map = {str(item.get("id")): item for item in committed_entries}
+    committed_map = {str(item.get("id")): item for item in committed_entries if isinstance(item, dict)}
     fresh_map = {str(item.get("id")): item for item in fresh_entries}
+    for extra_id in sorted(set(committed_map) - set(fresh_map)):
+        findings.append(
+            Finding("EVIDENCE_EXTRA_ENTRY", "ERROR", evidence_path, 1, f"Extra entry: {extra_id}")
+        )
     for collector_id, fresh in sorted(fresh_map.items()):
         existing = committed_map.get(collector_id)
         if existing is None:
@@ -195,14 +199,18 @@ def _compare_evidence_entries(
                 Finding("EVIDENCE_MISSING", "ERROR", evidence_path, 1, f"Missing {collector_id}")
             )
             continue
-        if existing.get("sha256") != fresh.get("sha256"):
+        if (
+            existing.get("sha256") != fresh.get("sha256")
+            or existing.get("parser") != fresh.get("parser")
+            or existing.get("raw_path") != fresh.get("raw_path")
+        ):
             findings.append(
                 Finding(
                     "EVIDENCE_DIGEST_DRIFT",
                     "ERROR",
                     evidence_path,
                     1,
-                    f"Raw digest mismatch for {collector_id}",
+                    f"Raw digest or metadata mismatch for {collector_id}",
                 )
             )
     return findings
@@ -226,6 +234,15 @@ def verify_facts_integrity(repo_root: Path, manifest: DocsyncManifest) -> list[F
                 1,
                 "Committed facts.v1.json does not match live_code and re-parsed raw evidence",
             )
+        )
+    evidence_version = (
+        committed_evidence.get("schema_version") if isinstance(committed_evidence, dict) else None
+    )
+    if type(evidence_version) is not int or evidence_version != SCHEMA_VERSION or (
+        committed_evidence.get("repository") != manifest.repository
+    ):
+        findings.append(
+            Finding("EVIDENCE_INVALID_ENVELOPE", "ERROR", manifest.evidence_output, 1, "Invalid envelope")
         )
     committed_text = canonical_json_text(committed_facts)
     expected_digest = sha256_bytes(committed_text.encode("utf-8"))

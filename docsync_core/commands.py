@@ -144,6 +144,15 @@ def run_sync(
 ) -> CommandOutcome:
     """Run full offline docsync generation pipeline for a repository."""
     manifest = load_manifest(repo_root)
+    if manifest.mode == "hub":
+        finding = Finding(
+            "HUB_USE_HUB_COMMAND",
+            "ERROR",
+            ".docsync.json",
+            1,
+            "mode='hub' requires 'docsync hub <path> --workspace-root <dir>' instead of 'sync'",
+        )
+        return "FAIL", {"repository": manifest.repository, "findings": 1}, [finding.to_dict()], 1
     facts, evidence = build_facts_and_evidence(
         repo_root,
         manifest,
@@ -217,7 +226,10 @@ def run_check(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
 def run_lint(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
     """Run prose claim reconciliation, link, make-target, and format linting."""
     manifest = load_manifest(repo_root)
-    facts, _ = build_facts_and_evidence(repo_root, manifest)
+    if manifest.mode == "hub":
+        facts = safe_load_json(repo_root, manifest.hub_summary_output)
+    else:
+        facts, _ = build_facts_and_evidence(repo_root, manifest)
     findings = lint_repository_claims(repo_root, manifest, facts)
     verdict, exit_code = _verdict_from_findings(findings, strict=strict)
     return (
@@ -231,7 +243,8 @@ def run_lint(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
 def run_badges(repo_root: Path, *, check_only: bool = False) -> CommandOutcome:
     """Generate or verify offline deterministic SVG badges."""
     manifest = load_manifest(repo_root)
-    facts = safe_load_json(repo_root, manifest.facts_output)
+    source_json = manifest.hub_summary_output if manifest.mode == "hub" else manifest.facts_output
+    facts = safe_load_json(repo_root, source_json)
     findings = _sync_or_check_badges(repo_root, manifest, facts, check_only=check_only)
     verdict, exit_code = _verdict_from_findings(findings, strict=True)
     return (

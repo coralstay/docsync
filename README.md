@@ -39,7 +39,7 @@ flowchart LR
     end
 
     L2 --> OutDocs["표준 마크다운 · README 슬롯 · .legacy/"]
-    L3 --> OutGate["풀 리퀘스트 <5초 오프라인 게이트"]
+    L3 --> OutGate["풀 리퀘스트 5초 미만 오프라인 게이트"]
     L4 --> OutAssets["docs/badges/*.svg · 파이프 출력"]
 ```
 
@@ -98,7 +98,7 @@ docsync/
 │   ├── commands.py                  # 하위 명령(status·sync·check·lint·badges·hub·archive-legacy·schema) 조율기
 │   ├── render_cli.py                # 6키 cli-envelope.v1 JSON/NDJSON/평문 렌더러 및 6절 도움말
 │   └── cli.py                       # 표준 인자 파서 및 SIGPIPE(141)/SIGINT(130) 종료 코드 처리
-├── schemas/                         # JSON Schema 2020-12 계약 3종 (manifest, facts, evidence)
+├── schemas/                         # JSON Schema 2020-12 계약 4종 (manifest, facts, evidence, hub-summary)
 ├── actions/                         # GitHub Actions 복합 액션 3종 (check, sync, hub)
 ├── docs/
 │   ├── DOCUMENT_FORMAT_SPEC.md      # 표준 디렉터리·6대 마크다운 규격·저장소 목적별 README 5대 아키타입 정본
@@ -170,5 +170,5 @@ make check
 
 - **표준 문서 포맷 및 목적별 README 5대 아키타입 정본**: [`docs/DOCUMENT_FORMAT_SPEC.md`](docs/DOCUMENT_FORMAT_SPEC.md)
 - **자체 도그푸딩 메타 리포트**: [`docs/docsync/VERIFICATION.md`](docs/docsync/VERIFICATION.md)
-- **JSON Schema 2020-12 계약**: [`schemas/docsync-manifest.v1.schema.json`](schemas/docsync-manifest.v1.schema.json) · [`schemas/facts.v1.schema.json`](schemas/facts.v1.schema.json) · [`schemas/evidence.v1.schema.json`](schemas/evidence.v1.schema.json)
+- **JSON Schema 2020-12 계약**: [`schemas/docsync-manifest.v1.schema.json`](schemas/docsync-manifest.v1.schema.json) · [`schemas/facts.v1.schema.json`](schemas/facts.v1.schema.json) · [`schemas/evidence.v1.schema.json`](schemas/evidence.v1.schema.json) · [`schemas/hub-summary.v1.schema.json`](schemas/hub-summary.v1.schema.json)
 - **라이선스**: 엔진 본체 `AGPL-3.0-only`([`LICENSE`](LICENSE)) · 생성 산출물 및 호출 조각 `CC0-1.0`([`LICENSE-OUTPUT-GRANT.md`](LICENSE-OUTPUT-GRANT.md))

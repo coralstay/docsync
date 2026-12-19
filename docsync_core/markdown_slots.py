@@ -27,6 +27,8 @@ from docsync_core.models import Finding, SlotBinding
 BLOCK_START_RE = re.compile(r'^\s*<!--\s*docsync:start\s+id="([a-z0-9_.-]+)"\s*-->\s*$')
 BLOCK_END_RE = re.compile(r'^\s*<!--\s*docsync:end\s+id="([a-z0-9_.-]+)"\s*-->\s*$')
 INLINE_SLOT_RE = re.compile(r"<!--\s*ds:([a-z0-9_.-]+)\s*-->(.*?)<!--\s*/ds:([a-z0-9_.-]+)\s*-->")
+INLINE_OPEN_RE = re.compile(r"<!--\s*ds:([a-z0-9_.-]+)\s*-->")
+MARKER_INJECT_RE = re.compile(r"<!--\s*(?:docsync:|/?ds:)")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 CONFLICT_MARKER_RE = re.compile(r"^(?:<<<<<<<|=======|>>>>>>>)(?:\s|$)")
 
@@ -70,7 +72,7 @@ def _has_unbalanced_fences(payload: str) -> bool:
 
 def _validate_payload(slot_id: str, kind: str, payload: str, file_path: str) -> list[Finding]:
     findings: list[Finding] = []
-    if "<!-- docsync:" in payload or "<!-- ds:" in payload or "<!-- /ds:" in payload:
+    if MARKER_INJECT_RE.search(payload):
         findings.append(
             Finding("SLOT_MARKER_INJECTION", "ERROR", file_path, 1, f"Nested marker in {slot_id}")
         )
@@ -118,15 +120,18 @@ def _replace_inline_slots_in_line(
     line_number: int,
     file_path: str,
     inline_map: dict[str, str],
+    seen_inlines: set[str],
 ) -> tuple[str, list[Finding]]:
     findings: list[Finding] = []
     spans = _code_span_ranges(line)
     is_table_row = line.lstrip().startswith("|")
     pieces: list[str] = []
+    matched_starts: set[int] = set()
     cursor = 0
     for match in INLINE_SLOT_RE.finditer(line):
         if _inside_ranges(match.start(), match.end(), spans):
             continue
+        matched_starts.add(match.start())
         open_id, _, close_id = match.group(1), match.group(2), match.group(3)
         if open_id != close_id:
             findings.append(
@@ -150,12 +155,20 @@ def _replace_inline_slots_in_line(
                 )
             )
             continue
+        seen_inlines.add(open_id)
         rendered = inline_map[open_id]
         if is_table_row:
             rendered = rendered.replace("|", r"\|")
         pieces.append(line[cursor : match.start()])
         pieces.append(f"<!-- ds:{open_id} -->{rendered}<!-- /ds:{open_id} -->")
         cursor = match.end()
+    for open_match in INLINE_OPEN_RE.finditer(line):
+        if open_match.start() not in matched_starts and not _inside_ranges(
+            open_match.start(), open_match.end(), spans
+        ):
+            findings.append(
+                Finding("SLOT_UNCLOSED", "ERROR", file_path, line_number, open_match.group(1))
+            )
     pieces.append(line[cursor:])
     return "".join(pieces), findings
 
@@ -203,6 +216,20 @@ def _handle_block_start(
     return slot_id, [raw_line, payload_line], []
 
 
+def _collect_missing_slots(
+    block_map: dict[str, str],
+    inline_map: dict[str, str],
+    seen_blocks: set[str],
+    seen_inlines: set[str],
+    file_path: str,
+) -> list[Finding]:
+    missing = sorted(set(block_map) - seen_blocks) + sorted(set(inline_map) - seen_inlines)
+    return [
+        Finding("SLOT_MISSING", "ERROR", file_path, 1, f"Declared slot missing from document: {sid}")
+        for sid in missing
+    ]
+
+
 def apply_slots_to_text(
     document_text: str,
     bindings: tuple[SlotBinding, ...],
@@ -219,6 +246,7 @@ def apply_slots_to_text(
     fence_len = 0
     active_block: str | None = None
     seen_blocks: set[str] = set()
+    seen_inlines: set[str] = set()
     body_lines = body.splitlines(keepends=True)
     for index, raw_line in enumerate(body_lines, start=offset_lines + 1):
         if CONFLICT_MARKER_RE.match(raw_line):
@@ -248,7 +276,7 @@ def apply_slots_to_text(
         if active_block is not None:
             continue
         updated_line, inline_findings = _replace_inline_slots_in_line(
-            raw_line, index, file_path, inline_map
+            raw_line, index, file_path, inline_map, seen_inlines
         )
         findings.extend(inline_findings)
         output_lines.append(updated_line)
@@ -256,6 +284,7 @@ def apply_slots_to_text(
         findings.append(
             Finding("SLOT_UNCLOSED", "ERROR", file_path, offset_lines + len(body_lines), active_block)
         )
+    findings.extend(_collect_missing_slots(block_map, inline_map, seen_blocks, seen_inlines, file_path))
     return frontmatter + "".join(output_lines), findings
 
 

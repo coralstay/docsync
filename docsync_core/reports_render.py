@@ -79,7 +79,7 @@ def _append_runtime_rows(live_code: dict[str, Any], rows: list[str]) -> None:
             rows.append(f"| **프론트엔드 `{package_name}`** | `{npm[package_name]}` |")
     python_meta = live_code.get("python") or {}
     if "requires_python" in python_meta:
-        spec = escape_markdown_cell(str(python_meta["requires_python"]))
+        spec = str(python_meta["requires_python"]).replace("`", "").replace("\n", " ").strip()
         rows.append(f"| **파이썬 요구 버전 (`pyproject.toml`)** | `{spec}` |")
 
 
@@ -118,6 +118,20 @@ def _render_snapshot_rows(
     return rows
 
 
+def _build_snapshot_section(
+    snapshots: list[dict[str, Any]], evidence_map: dict[str, dict[str, Any]]
+) -> list[str]:
+    snap_rows = _render_snapshot_rows(snapshots, evidence_map)
+    if not snap_rows:
+        return ["- *(원시 스냅샷 수집기 없음 — 실시간 코드·매니페스트 검증 모드)*", ""]
+    return [
+        "| 검증 항목 | 판정 | 출처 | 기계 추출 수치 | 원시 경로 | `SHA-256` |",
+        "| :--- | :---: | :---: | :--- | :--- | :--- |",
+        *snap_rows,
+        "",
+    ]
+
+
 def render_verification_markdown(
     manifest: DocsyncManifest,
     facts: dict[str, Any],
@@ -125,7 +139,7 @@ def render_verification_markdown(
     *,
     date_str: str = "2026-12-19",
 ) -> str:
-    """Render canonical 5-section VERIFICATION.md adhering to DOCUMENT_FORMAT_SPEC v1."""
+    """Render canonical 4-section VERIFICATION.md adhering to DOCUMENT_FORMAT_SPEC v1."""
     safe_repo = validate_single_line_yaml_scalar(manifest.repository, "repository")
     safe_license = validate_single_line_yaml_scalar(manifest.repo_license, "license")
     safe_date = validate_single_line_yaml_scalar(date_str, "updated_date")
@@ -138,6 +152,7 @@ def render_verification_markdown(
         if live_rows
         else ["*(선언된 `live_code` 항목 없음)*", ""]
     )
+    snapshot_block = _build_snapshot_section(snapshots, evidence_map)
     lines = [
         "---",
         "title: docsync-verification",
@@ -171,10 +186,7 @@ def render_verification_markdown(
         *live_block,
         "## 3. 기계 실측 스냅샷 (`snapshot_report` · 원시 파일 재파싱 봉인)",
         "",
-        "| 검증 항목 | 판정 | 출처 | 기계 추출 수치 | 원시 경로 | `SHA-256` |",
-        "| :--- | :---: | :---: | :--- | :--- | :--- |",
-        *_render_snapshot_rows(snapshots, evidence_map),
-        "",
+        *snapshot_block,
         "## 4. 재현 및 무결성 검증 명령",
         "",
         "```bash",

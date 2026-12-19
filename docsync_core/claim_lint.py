@@ -42,8 +42,12 @@ FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 IGNORE_CLAIM_RE = re.compile(
     r'<!--\s*docsync:ignore\s+claim="([a-z0-9_.-]+)"\s+reason="([^"]+)"\s*-->'
 )
-MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+)\)")
-MAKE_COMMAND_RE = re.compile(r"(?:^|[`\s])make\s+([a-zA-Z0-9][a-zA-Z0-9_-]*)")
+MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[(?:!\[[^\]]*\]\([^)]+\)|[^\]]+)\]\(([^)\s]+)\)")
+MARKDOWN_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
+INLINE_CODE_SPAN_RE = re.compile(r"`([^`\n]+)`")
+MAKE_COMMAND_RE = re.compile(
+    r"(?:^|[\s;&|(])make(?:\s+[A-Za-z_][A-Za-z0-9_]*=[^\s]+)*\s+([A-Za-z0-9][A-Za-z0-9_.-]*)"
+)
 STRIP_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 STRIP_HTML_COMMENT_RE = re.compile(r"<!--.*?-->")
 STRIP_INLINE_MD_RE = re.compile(r"[`*]+")
@@ -170,9 +174,25 @@ def _check_numeric_claims_in_file(
             try:
                 truth = resolve_fact_value(facts, claim.fact_key)
             except KeyError:
+                findings.append(
+                    Finding(
+                        "CLAIM_FACT_KEY_MISSING",
+                        "ERROR",
+                        rel_path,
+                        line_number,
+                        f"Configured fact_key not found in facts: {claim.fact_key}",
+                    )
+                )
                 continue
             findings.extend(_check_claim_on_cells(rel_path, line_number, cells, claim, truth))
     return findings
+
+
+def _extract_relative_targets(line: str) -> list[str]:
+    without_code = INLINE_CODE_SPAN_RE.sub("", line)
+    targets = list(MARKDOWN_LINK_RE.findall(without_code))
+    targets.extend(MARKDOWN_IMAGE_RE.findall(without_code))
+    return targets
 
 
 def _check_relative_links_in_file(
@@ -182,7 +202,7 @@ def _check_relative_links_in_file(
     parent_dir = (repo_root / rel_path).parent.resolve()
     resolved_root = repo_root.resolve()
     for line_number, raw_line in lines:
-        for _, raw_target in MARKDOWN_LINK_RE.findall(raw_line):
+        for raw_target in _extract_relative_targets(raw_line):
             target = raw_target.strip("<>")
             if target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
@@ -204,6 +224,29 @@ def _check_relative_links_in_file(
     return findings
 
 
+def _iter_code_command_segments(body: str, start_line: int) -> list[tuple[int, str]]:
+    segments: list[tuple[int, str]] = []
+    fence_char = ""
+    fence_len = 0
+    for number, raw_line in enumerate(body.splitlines(), start=start_line + 1):
+        stripped = raw_line.rstrip()
+        if not fence_char:
+            match = FENCE_RE.match(stripped)
+            if match:
+                fence_char = match.group(1)[0]
+                fence_len = len(match.group(1))
+                continue
+            for span in INLINE_CODE_SPAN_RE.findall(raw_line):
+                segments.append((number, span))
+        else:
+            if re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}\s*$", stripped):
+                fence_char = ""
+                fence_len = 0
+            else:
+                segments.append((number, raw_line))
+    return segments
+
+
 def _check_make_targets_in_file(
     rel_path: str,
     full_body: str,
@@ -213,8 +256,8 @@ def _check_make_targets_in_file(
     findings: list[Finding] = []
     if not known_targets:
         return findings
-    for line_number, raw_line in enumerate(full_body.splitlines(), start=start_line + 1):
-        for match in MAKE_COMMAND_RE.finditer(raw_line):
+    for line_number, segment in _iter_code_command_segments(full_body, start_line):
+        for match in MAKE_COMMAND_RE.finditer(segment):
             target = match.group(1)
             if target not in known_targets:
                 findings.append(

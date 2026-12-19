@@ -74,6 +74,13 @@ class TestSlotsAndClaimLint(unittest.TestCase):
         codes = {item.code for item in findings}
         self.assertIn("SLOT_NESTED", codes)
         self.assertIn("SLOT_UNCLOSED", codes)
+        # Deleted declared slot must fail with SLOT_MISSING
+        _, missing_findings = apply_slots_to_text("# clean doc\n", bindings, {}, "README.md")
+        self.assertEqual({item.code for item in missing_findings}, {"SLOT_MISSING"})
+        # Unclosed inline slot must fail with SLOT_UNCLOSED
+        inline_bindings = (SlotBinding("ver", "inline", "1.0"),)
+        _, unclosed_inline = apply_slots_to_text("Version <!-- ds:ver -->1.0\n", inline_bindings, {}, "README.md")
+        self.assertIn("SLOT_UNCLOSED", {item.code for item in unclosed_inline})
 
     def test_korean_counters_historical_exemptions_links_and_make_targets(self) -> None:
         with tempfile.TemporaryDirectory() as sandbox:
@@ -96,9 +103,10 @@ class TestSlotsAndClaimLint(unittest.TestCase):
                 "- **아키텍처**: `ArchUnit` (**20개 경계 규칙**)\n"
                 "- **프론트엔드**: `TypeScript 5.8`\n"
                 "- **기술 나열**: `Next.js 16 + React 19 + TypeScript + Tailwind CSS 4`\n"
+                "- **영문 산문**: We make sure to run `make VAR=1 test` cleanly.\n"
                 "- **과거 비교**: 기존 ArchUnit 16규칙 대비 개선\n"
                 "- **무시 주석**: ArchUnit 12규칙 <!-- docsync:ignore claim=\"archunit\" reason=\"legacy quote\" -->\n"
-                "- 링크: [정상](docs/ok.md) · [깨짐](docs/missing.md)\n"
+                "- 링크: [정상](docs/ok.md) · [깨짐](docs/missing.md) · [![배지](docs/ok.md)](docs/missing-badge.md)\n"
                 "- 실행: `make nonexistent-target`\n"
             )
             (root / "README.md").write_text(readme, encoding="utf-8")
@@ -129,7 +137,7 @@ class TestSlotsAndClaimLint(unittest.TestCase):
             findings = lint_repository_claims(root, manifest, facts)
             codes = [item.code for item in findings]
             self.assertEqual(codes.count("CLAIM_NUMERIC_DRIFT"), 2)
-            self.assertEqual(codes.count("DOC_BROKEN_LINK"), 1)
+            self.assertEqual(codes.count("DOC_BROKEN_LINK"), 2)
             self.assertEqual(codes.count("CLAIM_UNKNOWN_MAKE_TARGET"), 1)
 
 

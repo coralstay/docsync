@@ -81,11 +81,35 @@ ALLOWED_TOP_KEYS = frozenset(
 )
 
 
+ALLOWED_LIVE_CODE_KEYS = frozenset(
+    {
+        "gradle_files",
+        "package_json_files",
+        "pyproject_files",
+        "archunit_files",
+        "tech_stack_catalog",
+        "makefile_path",
+        "workflow_dir",
+    }
+)
+ALLOWED_TECH_STACK_KEYS = frozenset({"catalog_path", "out_dir"})
+ALLOWED_CLAIM_LINT_KEYS = frozenset(
+    {
+        "files",
+        "exempt_paths",
+        "check_relative_links",
+        "check_make_targets",
+        "check_format_spec",
+        "numeric_claims",
+    }
+)
+
+
 def detect_repo_license(repo_root: Path) -> str:
     """Detect SPDX license identifier from repository root LICENSE file."""
     license_file = repo_root / "LICENSE"
     if not license_file.is_file() or license_file.is_symlink():
-        return "UNLICENSED"
+        return "LicenseRef-UNLICENSED"
     snippet = safe_read_text(repo_root, "LICENSE", max_bytes=200_000)[:800].upper()
     if "GNU AFFERO GENERAL PUBLIC LICENSE" in snippet:
         return "AGPL-3.0-only"
@@ -97,7 +121,7 @@ def detect_repo_license(repo_root: Path) -> str:
         return "GPL-3.0-only"
     if "MIT LICENSE" in snippet or "PERMISSION IS HEREBY GRANTED, FREE OF CHARGE" in snippet:
         return "MIT"
-    return "UNLICENSED"
+    return "LicenseRef-UNLICENSED"
 
 
 def _require_allowed_keys(mapping: dict[str, Any], allowed: frozenset[str], section: str) -> None:
@@ -191,13 +215,18 @@ def _parse_single_hub_source(item: Any) -> HubSourceSpec:
     _require_allowed_keys(item, allowed, "hub.sources[]")
     slug = str(item.get("slug") or "")
     repo = str(item.get("repository") or "")
+    local_relpath = str(item.get("local_relpath") or "")
     if not IDENTIFIER_RE.match(slug) or not REPO_SLUG_RE.match(repo):
         raise SecurityGuardError(f"Invalid hub source slug/repository: {slug} / {repo}")
+    if local_relpath and (
+        local_relpath.startswith(("/", "\\")) or ".." in Path(local_relpath).parts
+    ):
+        raise SecurityGuardError(f"Unsafe hub source local_relpath: {local_relpath}")
     return HubSourceSpec(
         slug=slug,
         repository=repo,
         facts_relpath=str(item.get("facts_relpath") or "docs/docsync/facts.v1.json"),
-        local_relpath=str(item.get("local_relpath") or ""),
+        local_relpath=local_relpath,
         evidence_relpath=str(item.get("evidence_relpath") or ""),
     )
 
@@ -243,9 +272,26 @@ def _str_or_default(mapping: dict[str, Any], key: str, default: str) -> str:
     return str(raw) if raw else default
 
 
+def _validate_nested_sections(raw: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str], dict[str, Any]]:
+    raw_live = raw.get("live_code") or {}
+    if not isinstance(raw_live, dict):
+        raise SecurityGuardError("live_code must be an object")
+    _require_allowed_keys(raw_live, ALLOWED_LIVE_CODE_KEYS, "live_code")
+    raw_tech = raw.get("tech_stack") or {}
+    if not isinstance(raw_tech, dict):
+        raise SecurityGuardError("tech_stack must be an object")
+    _require_allowed_keys(raw_tech, ALLOWED_TECH_STACK_KEYS, "tech_stack")
+    raw_claim = raw.get("claim_lint") or {}
+    if not isinstance(raw_claim, dict):
+        raise SecurityGuardError("claim_lint must be an object")
+    _require_allowed_keys(raw_claim, ALLOWED_CLAIM_LINT_KEYS, "claim_lint")
+    parse_numeric_claims(raw_claim)
+    return dict(raw_live), {str(key): str(item) for key, item in raw_tech.items()}, dict(raw_claim)
+
+
 def _build_manifest_object(raw: dict[str, Any], repo_license: str) -> DocsyncManifest:
     hub_doc, hub_summary, hub_sources = _parse_hub_sources(raw.get("hub") or {})
-    raw_tech = raw.get("tech_stack") or {}
+    live_code, tech_stack, claim_lint = _validate_nested_sections(raw)
     return DocsyncManifest(
         repository=str(raw["repository"]),
         mode=str(raw["mode"]),
@@ -255,12 +301,12 @@ def _build_manifest_object(raw: dict[str, Any], repo_license: str) -> DocsyncMan
         verification_doc=_str_or_default(raw, "verification_doc", "docs/docsync/VERIFICATION.md"),
         legacy_dir=_str_or_default(raw, "legacy_dir", "docs/.legacy"),
         legacy_sources=tuple(str(entry) for entry in (raw.get("legacy_sources") or [])),
-        live_code=dict(raw.get("live_code") or {}),
+        live_code=live_code,
         raw_collectors=_parse_collectors(raw.get("raw_collectors") or []),
-        tech_stack={str(key): str(item) for key, item in raw_tech.items()},
+        tech_stack=tech_stack,
         slots=_parse_slots(raw.get("slots") or []),
         badges=_parse_badges(raw.get("badges") or []),
-        claim_lint=dict(raw.get("claim_lint") or {}),
+        claim_lint=claim_lint,
         hub_output_doc=hub_doc,
         hub_summary_output=hub_summary,
         hub_sources=hub_sources,
@@ -273,8 +319,9 @@ def load_manifest(repo_root: Path, manifest_relpath: str = ".docsync.json") -> D
     if not isinstance(raw, dict):
         raise SecurityGuardError("Manifest top-level must be a JSON object")
     _require_allowed_keys(raw, ALLOWED_TOP_KEYS, manifest_relpath)
-    if raw.get("schema_version") != 1:
-        raise SecurityGuardError("Manifest schema_version must equal 1")
+    version = raw.get("schema_version")
+    if type(version) is not int or version != 1:
+        raise SecurityGuardError("Manifest schema_version must equal integer 1")
     repository = str(raw.get("repository") or "")
     mode = str(raw.get("mode") or "")
     if not REPO_SLUG_RE.match(repository) or mode not in VALID_MODES:

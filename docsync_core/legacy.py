@@ -26,9 +26,20 @@ from docsync_core.io_guard import (
     SecurityGuardError,
     atomic_write_text,
     has_symlink_under_root,
+    is_blocked_relative_path,
     resolve_under_root,
 )
 from docsync_core.models import DocsyncManifest
+from docsync_core.redaction import escape_markdown_cell, validate_single_line_yaml_scalar
+
+
+def _assert_safe_directory_tree(source_path: Path) -> None:
+    for entry in source_path.rglob("*"):
+        if entry.is_symlink():
+            raise SecurityGuardError(f"Symlink blocked inside legacy source: {entry.name}")
+        rel_str = entry.relative_to(source_path).as_posix()
+        if is_blocked_relative_path(rel_str):
+            raise SecurityGuardError(f"Blocked file inside legacy source: {rel_str}")
 
 
 def _copy_or_move_path(source_path: Path, dest_path: Path, *, move: bool, force: bool) -> None:
@@ -38,7 +49,8 @@ def _copy_or_move_path(source_path: Path, dest_path: Path, *, move: bool, force:
         else:
             dest_path.unlink()
     if source_path.is_dir():
-        shutil.copytree(source_path, dest_path, symlinks=False)
+        _assert_safe_directory_tree(source_path)
+        shutil.copytree(source_path, dest_path, symlinks=True)
         if move:
             shutil.rmtree(source_path)
         return
@@ -74,28 +86,34 @@ def _archive_single_entry(
 
 
 def _render_legacy_readme(manifest: DocsyncManifest, records: list[dict[str, Any]]) -> str:
+    safe_repo = validate_single_line_yaml_scalar(manifest.repository, "repository")
+    safe_license = validate_single_line_yaml_scalar(manifest.repo_license, "license")
+    primary_json = manifest.hub_summary_output if manifest.mode == "hub" else manifest.facts_output
+    primary_doc = manifest.hub_output_doc if manifest.mode == "hub" else manifest.verification_doc
     lines = [
         "---",
         "title: legacy-docs-archive",
-        f"description: '{manifest.repository} docsync 표준 문서 포맷 v1 전환 이전 구 문서 아카이브 색인'",
+        f"description: '{safe_repo} docsync 표준 문서 포맷 v1 전환 이전 구 문서 아카이브 색인'",
         "authors: [coralstay, ai-antigravity]",
-        f"license: {manifest.repo_license}",
+        f"license: {safe_license}",
         "status: draft",
         "created_date: '2026-12-19'",
         "updated_date: '2026-12-19'",
         "---",
         "",
-        f"# Legacy Documentation Archive (`{manifest.repository}`)",
+        f"# Legacy Documentation Archive (`{escape_markdown_cell(safe_repo)}`)",
         "",
         "> 이 디렉터리(`.legacy/`)는 `docsync` 표준 문서 포맷 v1 전환 이전의 구(Legacy) 문서를 읽기 전용으로 보존하는 아카이브입니다.",
-        f"> 현행 정본 문서는 `{manifest.facts_output}` 및 `{manifest.verification_doc}`에서 관리됩니다.",
+        f"> 현행 정본 문서는 `{escape_markdown_cell(primary_json)}` 및 `{escape_markdown_cell(primary_doc)}`에서 관리됩니다.",
         "",
         "| 원본 경로 | 아카이브 경로 | 상태 |",
         "| :--- | :--- | :---: |",
     ]
     for record in records:
-        dest = record["destination"] or "-"
-        lines.append(f"| `{record['source']}` | `{dest}` | `{record['status']}` |")
+        src = escape_markdown_cell(str(record["source"]))
+        dest = escape_markdown_cell(str(record["destination"] or "-"))
+        status = escape_markdown_cell(str(record["status"]))
+        lines.append(f"| `{src}` | `{dest}` | `{status}` |")
     lines.append("")
     return "\n".join(lines)
 
@@ -122,10 +140,13 @@ def archive_legacy_docs(
         records.append(record)
     if records and not dry_run:
         index_rel = f"{manifest.legacy_dir.rstrip('/')}/README.md"
-        atomic_write_text(
-            repo_root,
-            index_rel,
-            _render_legacy_readme(manifest, records),
-            allow_legacy=True,
-        )
+        index_exists = (repo_root / index_rel).is_file()
+        any_written = any(item["status"] in {"COPIED", "MOVED"} for item in records)
+        if any_written or force or not index_exists:
+            atomic_write_text(
+                repo_root,
+                index_rel,
+                _render_legacy_readme(manifest, records),
+                allow_legacy=True,
+            )
     return records

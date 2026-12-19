@@ -141,6 +141,17 @@ class TestTechStackAndHub(unittest.TestCase):
             self.assertEqual(check_findings, [])
             verdict, _, offline_items, code = run_check(hub_repo, strict=True)
             self.assertEqual((verdict, code, offline_items), ("PASS", 0, []))
+            # Tampering unrendered live_code in hub-summary.v1.json must fail HUB_DIGEST_MISMATCH
+            summary_file = hub_repo / "docs/docsync/hub-summary.v1.json"
+            original_summary = summary_file.read_text(encoding="utf-8")
+            forged = json.loads(original_summary)
+            forged["repositories"][0]["live_code"] = {"tampered": "0.0.1"}
+            summary_file.write_text(json.dumps(forged, sort_keys=True), encoding="utf-8")
+            tamper_v, _, tamper_items, tamper_code = run_check(hub_repo, strict=True)
+            self.assertEqual((tamper_v, tamper_code), ("FAIL", 1))
+            self.assertEqual(tamper_items[0]["code"], "HUB_DIGEST_MISMATCH")
+            summary_file.write_text(original_summary, encoding="utf-8")
+            # Tampering HUB.md body must fail HUB_DOC_DRIFT
             (hub_repo / "docs/docsync/HUB.md").write_text(hub_md + "\ntampered\n", encoding="utf-8")
             bad_verdict, _, bad_items, bad_code = run_check(hub_repo, strict=True)
             self.assertEqual((bad_verdict, bad_code), ("FAIL", 1))

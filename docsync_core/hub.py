@@ -28,6 +28,7 @@ from docsync_core.io_guard import (
     atomic_write_text,
     canonical_json_text,
     is_blocked_relative_path,
+    resolve_under_root,
     safe_load_json,
     safe_load_json_text,
     safe_read_text,
@@ -45,15 +46,29 @@ from docsync_core.reports_render import format_snapshot_summary
 VALID_STATUSES = frozenset({"PASS", "WARN", "FAIL", "SKIP"})
 
 
+def _canonical_downstream_facts_digest(repo_entry: dict[str, Any]) -> str:
+    canonical_payload = {
+        "schema_version": SCHEMA_VERSION,
+        "repository": repo_entry["repository"],
+        "license": repo_entry["license"],
+        "overall_status": repo_entry["overall_status"],
+        "live_code": repo_entry["live_code"],
+        "snapshots": repo_entry["snapshots"],
+    }
+    return sha256_bytes(canonical_json_text(canonical_payload).encode("utf-8"))
+
+
 def _read_downstream_facts(
     workspace_root: Path, source: HubSourceSpec, *, use_git_show: bool
 ) -> dict[str, Any]:
     if is_blocked_relative_path(source.facts_relpath):
         raise SecurityGuardError(f"Blocked facts path in hub source: {source.facts_relpath}")
-    target_dir = (workspace_root / (source.local_relpath or source.slug)).resolve()
+    target_dir = resolve_under_root(workspace_root, source.local_relpath or source.slug)
     if not target_dir.is_dir():
         raise FileNotFoundError(f"Hub source repository directory not found: {target_dir.name}")
-    if use_git_show and (target_dir / ".git").exists():
+    if use_git_show:
+        if not (target_dir / ".git").exists():
+            raise SecurityGuardError(f"--git-show requires git repository: {source.slug}")
         result = subprocess.run(
             ["git", "-C", str(target_dir), "show", f"HEAD:{source.facts_relpath}"],
             capture_output=True,
@@ -61,9 +76,12 @@ def _read_downstream_facts(
             timeout=15,
             check=False,
         )
-        if result.returncode == 0 and result.stdout.strip():
-            parsed = safe_load_json_text(result.stdout)
-            return _validate_downstream_facts(parsed, source)
+        if result.returncode != 0 or not result.stdout.strip():
+            raise SecurityGuardError(
+                f"git show HEAD:{source.facts_relpath} failed for {source.slug}"
+            )
+        parsed = safe_load_json_text(result.stdout)
+        return _validate_downstream_facts(parsed, source)
     parsed = safe_load_json(target_dir, source.facts_relpath)
     return _validate_downstream_facts(parsed, source)
 
@@ -86,9 +104,11 @@ def _validate_downstream_snapshot(item: Any, slug: str) -> dict[str, Any]:
     }
 
 
-def _validate_downstream_facts(payload: Any, source: HubSourceSpec) -> dict[str, Any]:
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+def _assert_downstream_envelope(payload: Any, source: HubSourceSpec) -> str:
+    if not isinstance(payload, dict) or type(payload.get("schema_version")) is not int:
         raise SecurityGuardError(f"Invalid downstream facts envelope: {source.slug}")
+    if payload.get("schema_version") != SCHEMA_VERSION:
+        raise SecurityGuardError(f"Invalid downstream facts schema_version: {source.slug}")
     if payload.get("repository") != source.repository:
         raise SecurityGuardError(
             f"Downstream repository mismatch: expected {source.repository}, got {payload.get('repository')}"
@@ -96,6 +116,11 @@ def _validate_downstream_facts(payload: Any, source: HubSourceSpec) -> dict[str,
     overall = str(payload.get("overall_status") or "")
     if overall not in {"PASS", "WARN", "FAIL"}:
         raise SecurityGuardError(f"Invalid downstream overall_status: {overall}")
+    return overall
+
+
+def _validate_downstream_facts(payload: Any, source: HubSourceSpec) -> dict[str, Any]:
+    overall = _assert_downstream_envelope(payload, source)
     snapshots = payload.get("snapshots")
     if not isinstance(snapshots, list):
         raise SecurityGuardError(f"Downstream snapshots must be a list: {source.slug}")
@@ -106,7 +131,7 @@ def _validate_downstream_facts(payload: Any, source: HubSourceSpec) -> dict[str,
     return {
         "slug": source.slug,
         "repository": source.repository,
-        "license": str(payload.get("license") or "UNLICENSED"),
+        "license": str(payload.get("license") or "LicenseRef-UNLICENSED"),
         "overall_status": overall,
         "live_code": live_code if isinstance(live_code, dict) else {},
         "snapshot_count": len(sorted_snapshots),
@@ -125,8 +150,7 @@ def build_hub_summary(
     repos: list[dict[str, Any]] = []
     for source in sorted(manifest.hub_sources, key=lambda item: item.slug):
         repo_facts = _read_downstream_facts(workspace_root, source, use_git_show=use_git_show)
-        facts_digest = sha256_bytes(canonical_json_text(repo_facts).encode("utf-8"))
-        repo_facts["facts_sha256"] = facts_digest
+        repo_facts["facts_sha256"] = _canonical_downstream_facts_digest(repo_facts)
         repos.append(repo_facts)
     statuses = {item["overall_status"] for item in repos}
     overall = "FAIL" if "FAIL" in statuses else ("WARN" if "WARN" in statuses else "PASS")
@@ -246,20 +270,94 @@ def sync_or_check_hub(
     return summary, []
 
 
+def _verify_hub_repo_entry(
+    repo: Any, expected_sources: dict[str, HubSourceSpec], path: str
+) -> list[Finding]:
+    if not isinstance(repo, dict):
+        return [Finding("HUB_INVALID_SCHEMA", "ERROR", path, 1, "Repository entry must be object")]
+    slug = str(repo.get("slug") or "")
+    source = expected_sources.get(slug)
+    if source is None:
+        return [Finding("HUB_UNDECLARED_REPO", "ERROR", path, 1, f"Undeclared hub slug: {slug}")]
+    try:
+        normalized = _validate_downstream_facts(
+            {"schema_version": SCHEMA_VERSION, **repo}, source
+        )
+    except SecurityGuardError as error:
+        return [Finding("HUB_INVALID_SCHEMA", "ERROR", path, 1, str(error))]
+    findings: list[Finding] = []
+    expected_digest = _canonical_downstream_facts_digest(normalized)
+    if repo.get("facts_sha256") != expected_digest:
+        findings.append(
+            Finding("HUB_DIGEST_MISMATCH", "ERROR", path, 1, f"Tampered facts_sha256 for {slug}")
+        )
+    if repo.get("snapshot_count") != normalized["snapshot_count"] or (
+        repo.get("passed_snapshots") != normalized["passed_snapshots"]
+    ):
+        findings.append(
+            Finding("HUB_COUNT_MISMATCH", "ERROR", path, 1, f"Snapshot count mismatch for {slug}")
+        )
+    return findings
+
+
+def _verify_hub_aggregates(
+    summary: dict[str, Any], repos: list[dict[str, Any]], path: str
+) -> list[Finding]:
+    statuses = {str(item["overall_status"]) for item in repos}
+    expected_overall = "FAIL" if "FAIL" in statuses else ("WARN" if "WARN" in statuses else "PASS")
+    expected_total = sum(int(item["snapshot_count"]) for item in repos)
+    expected_passed = sum(int(item["passed_snapshots"]) for item in repos)
+    matches = (
+        summary.get("overall_status") == expected_overall
+        and summary.get("repository_count") == len(repos)
+        and summary.get("total_snapshots") == expected_total
+        and summary.get("passed_snapshots") == expected_passed
+    )
+    if not matches:
+        return [Finding("HUB_SUMMARY_TAMPERED", "ERROR", path, 1, "Aggregate metrics mismatch")]
+    return []
+
+
+def _verify_hub_summary_integrity(
+    manifest: DocsyncManifest, summary: dict[str, Any]
+) -> list[Finding]:
+    path = manifest.hub_summary_output
+    findings: list[Finding] = []
+    if summary.get("hub_repository") != manifest.repository:
+        findings.append(Finding("HUB_REPO_MISMATCH", "ERROR", path, 1, "hub_repository mismatch"))
+    repos = summary.get("repositories")
+    if not isinstance(repos, list):
+        return [Finding("HUB_INVALID_SCHEMA", "ERROR", path, 1, "repositories must be a list")]
+    expected_sources = {source.slug: source for source in manifest.hub_sources}
+    seen_slugs: set[str] = set()
+    for repo in repos:
+        findings.extend(_verify_hub_repo_entry(repo, expected_sources, path))
+        if isinstance(repo, dict) and repo.get("slug"):
+            seen_slugs.add(str(repo["slug"]))
+    if seen_slugs != set(expected_sources.keys()):
+        findings.append(Finding("HUB_SOURCES_MISMATCH", "ERROR", path, 1, "Hub source set mismatch"))
+    if findings:
+        return findings
+    return _verify_hub_aggregates(summary, repos, path)
+
+
 def verify_committed_hub(
     repo_root: Path, manifest: DocsyncManifest
 ) -> tuple[dict[str, Any], list[Finding]]:
     """Verify committed hub-summary.v1.json and HUB.md offline without downstream clones."""
-    findings: list[Finding] = []
     try:
         summary = safe_load_json(repo_root, manifest.hub_summary_output)
         existing_md = safe_read_text(repo_root, manifest.hub_output_doc)
     except (FileNotFoundError, ValueError) as error:
         return {}, [Finding("HUB_MISSING", "ERROR", manifest.hub_output_doc, 1, str(error))]
-    if not isinstance(summary, dict) or summary.get("schema_version") != SCHEMA_VERSION:
+    version = summary.get("schema_version") if isinstance(summary, dict) else None
+    if not isinstance(summary, dict) or type(version) is not int or version != SCHEMA_VERSION:
         return {}, [
             Finding("HUB_INVALID_SCHEMA", "ERROR", manifest.hub_summary_output, 1, "Invalid hub JSON")
         ]
+    findings = _verify_hub_summary_integrity(manifest, summary)
+    if findings:
+        return {}, findings
     expected_md = render_hub_markdown(manifest, summary)
     findings.extend(find_egress_leaks(canonical_json_text(summary), manifest.hub_summary_output))
     findings.extend(find_egress_leaks(existing_md, manifest.hub_output_doc))

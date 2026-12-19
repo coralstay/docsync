@@ -123,16 +123,21 @@ class TestIoGuardAndSecurity(unittest.TestCase):
     def test_manifest_rejects_unknown_executable_fields(self) -> None:
         with tempfile.TemporaryDirectory() as sandbox:
             root = Path(sandbox)
-            (root / ".docsync.json").write_text(
+            bad_manifests = [
                 '{"schema_version": 1, "repository": "coralstay/demo", "mode": "tool", "shell_command": "id"}\n',
-                encoding="utf-8",
-            )
-            with self.assertRaises(SecurityGuardError):
-                load_manifest(root)
+                '{"schema_version": true, "repository": "coralstay/demo", "mode": "tool"}\n',
+                '{"schema_version": 1, "repository": "coralstay/demo", "mode": "tool", "live_code": {"pyproject_path": "pyproject.toml"}}\n',
+                '{"schema_version": 1, "repository": "coralstay/demo", "mode": "hub", "hub": {"sources": [{"slug": "a", "repository": "coralstay/a", "local_relpath": "../escape"}]}}\n',
+            ]
+            for payload in bad_manifests:
+                (root / ".docsync.json").write_text(payload, encoding="utf-8")
+                with self.assertRaises(SecurityGuardError):
+                    load_manifest(root)
 
     def test_license_auto_detection(self) -> None:
         with tempfile.TemporaryDirectory() as sandbox:
             root = Path(sandbox)
+            self.assertEqual(detect_repo_license(root), "LicenseRef-UNLICENSED")
             (root / "LICENSE").write_text("GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n", encoding="utf-8")
             self.assertEqual(detect_repo_license(root), "GPL-2.0-only")
             (root / "LICENSE").write_text("Apache License\nVersion 2.0, January 2004\n", encoding="utf-8")

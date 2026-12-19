@@ -24,7 +24,7 @@ updated_date: '2026-12-19'
 | `.docsync.json` | 저장소별 선언적 문서일치 매니페스트 (셸 명령·임의 정규식 0건) | 사람 선언 |
 | `docs/docsync/facts.v1.json` | 순수 결정론적 사실 원장 (타임스탬프·호스트명·소요시간 0건, `sort_keys`, `Decimal`) | `docsync` 단독 |
 | `docs/docsync/evidence.v1.json` | 수집기별 증거 출처(`collected`/`preserved`) · `SHA-256` · 관측 커밋 · 시각 · 만료 정책 | `docsync` 단독 |
-| `docs/docsync/VERIFICATION.md` | 표준 기계 실측 검증 리포트 (통일된 5절 골격) | `docsync` 단독 |
+| `docs/docsync/VERIFICATION.md` | 표준 기계 실측 검증 리포트 (통일된 4절 골격) | `docsync` 단독 |
 | `docs/docsync/HUB.md` | 다중 저장소 통합 검증 허브 (`.github-profile` 등 허브 저장소 전용) | `docsync` 단독 |
 | `docs/tech-stack/*.md` | 기술 스택·공식 문서·오픈소스 퍼머링크 문서 (`catalog.json` 단일 정본 기반) | `docsync` 단독 |
 | `docs/badges/*.svg` (또는 `badges/*.svg`) | 오프라인 결정론적 `SVG` 배지 (`NFC`, 내장 글리프 폭, `WCAG >= 4.5:1`, `ElementTree`) | `docsync` 단독 |

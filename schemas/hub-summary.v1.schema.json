@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://coralstay.dev/schemas/hub-summary.v1.schema.json",
+  "title": "docsync Zero-Trust Cross-Repository Hub Summary (v1)",
+  "description": "Deterministic cross-repository verification hub summary without wall-clock timestamps.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "hub_repository",
+    "overall_status",
+    "repository_count",
+    "total_snapshots",
+    "passed_snapshots",
+    "repositories"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "hub_repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+    "overall_status": { "type": "string", "enum": ["PASS", "WARN", "FAIL"] },
+    "repository_count": { "type": "integer", "minimum": 0 },
+    "total_snapshots": { "type": "integer", "minimum": 0 },
+    "passed_snapshots": { "type": "integer", "minimum": 0 },
+    "repositories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "slug",
+          "repository",
+          "license",
+          "overall_status",
+          "live_code",
+          "snapshot_count",
+          "passed_snapshots",
+          "snapshots",
+          "facts_sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "slug": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+          "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+          "license": { "type": "string" },
+          "overall_status": { "type": "string", "enum": ["PASS", "WARN", "FAIL"] },
+          "live_code": { "type": "object" },
+          "snapshot_count": { "type": "integer", "minimum": 0 },
+          "passed_snapshots": { "type": "integer", "minimum": 0 },
+          "facts_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "kind", "title", "status", "metrics"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string" },
+                "kind": { "type": "string" },
+                "title": { "type": "string" },
+                "status": { "type": "string", "enum": ["PASS", "WARN", "FAIL", "SKIP"] },
+                "metrics": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

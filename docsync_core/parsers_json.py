@@ -140,26 +140,31 @@ def parse_vitest_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollectorRe
 
 
 def parse_ruff_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollectorResult:
-    """Parse Ruff JSON diagnostics list."""
+    """Parse Ruff JSON diagnostics list (fail-closed on non-list)."""
     data, digest = _read_json_with_digest(repo_root, spec.raw_path)
-    items = data if isinstance(data, list) else []
-    security_count = sum(1 for item in items if str(item.get("code", "")).startswith("S"))
-    status = "PASS" if len(items) == 0 else "FAIL"
+    if not isinstance(data, list):
+        raise ValueError(f"Ruff JSON must be a list: {spec.raw_path}")
+    security_count = sum(
+        1 for item in data if isinstance(item, dict) and str(item.get("code", "")).startswith("S")
+    )
+    status = "PASS" if len(data) == 0 else "FAIL"
     return ParsedCollectorResult(
         collector_id=spec.collector_id,
         kind="policy_check.v1",
         title=spec.title,
         status=status,
-        metrics={"violations": len(items), "security_s_violations": security_count},
+        metrics={"violations": len(data), "security_s_violations": security_count},
         raw_path=spec.raw_path,
         raw_sha256=digest,
     )
 
 
 def parse_gitleaks_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollectorResult:
-    """Parse gitleaks JSON findings array into security_findings.v1 metrics."""
+    """Parse gitleaks JSON findings array into security_findings.v1 metrics (fail-closed)."""
     data, digest = _read_json_with_digest(repo_root, spec.raw_path)
-    findings = len(data) if isinstance(data, list) else 0
+    if not isinstance(data, list):
+        raise ValueError(f"gitleaks JSON must be a list: {spec.raw_path}")
+    findings = len(data)
     status = "PASS" if findings == 0 else "FAIL"
     return ParsedCollectorResult(
         collector_id=spec.collector_id,
@@ -173,11 +178,13 @@ def parse_gitleaks_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollector
 
 
 def parse_trivy_config_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollectorResult:
-    """Parse Trivy config JSON misconfiguration summary."""
+    """Parse Trivy config JSON misconfiguration summary (fail-closed)."""
     data, digest = _read_json_with_digest(repo_root, spec.raw_path)
+    if not isinstance(data, dict) or not isinstance(data.get("Results"), list):
+        raise ValueError(f"Trivy config JSON missing Results list: {spec.raw_path}")
     counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
     passed_checks = 0
-    for result in data.get("Results") or []:
+    for result in data["Results"]:
         summary = result.get("MisconfSummary") or {}
         passed_checks += int(summary.get("Successes", 0))
         for finding in result.get("Misconfigurations") or []:
@@ -286,9 +293,11 @@ def parse_terraform_test_jsonl(repo_root: Path, spec: CollectorSpec) -> ParsedCo
 
 
 def parse_actionlint_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollectorResult:
-    """Parse actionlint JSON findings array."""
+    """Parse actionlint JSON findings array (fail-closed)."""
     data, digest = _read_json_with_digest(repo_root, spec.raw_path)
-    errors = len(data) if isinstance(data, list) else 0
+    if not isinstance(data, list):
+        raise ValueError(f"actionlint JSON must be a list: {spec.raw_path}")
+    errors = len(data)
     status = "PASS" if errors == 0 else "FAIL"
     return ParsedCollectorResult(
         collector_id=spec.collector_id,
@@ -302,9 +311,14 @@ def parse_actionlint_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollect
 
 
 def parse_exit_code_json(repo_root: Path, spec: CollectorSpec) -> ParsedCollectorResult:
-    """Parse simple {exit_code: int} tool execution capture."""
+    """Parse simple {exit_code: int} tool execution capture (reject booleans)."""
     data, digest = _read_json_with_digest(repo_root, spec.raw_path)
-    exit_code = int(data.get("exit_code", 1))
+    if not isinstance(data, dict):
+        raise ValueError(f"exit_code JSON must be an object: {spec.raw_path}")
+    raw_code = data.get("exit_code")
+    if type(raw_code) is not int:
+        raise ValueError(f"exit_code must be an integer: {spec.raw_path}")
+    exit_code = raw_code
     status = "PASS" if exit_code == 0 else "FAIL"
     return ParsedCollectorResult(
         collector_id=spec.collector_id,
