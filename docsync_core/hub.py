@@ -244,3 +244,29 @@ def sync_or_check_hub(
     atomic_write_text(repo_root, manifest.hub_summary_output, summary_text)
     atomic_write_text(repo_root, manifest.hub_output_doc, hub_md)
     return summary, []
+
+
+def verify_committed_hub(
+    repo_root: Path, manifest: DocsyncManifest
+) -> tuple[dict[str, Any], list[Finding]]:
+    """Verify committed hub-summary.v1.json and HUB.md offline without downstream clones."""
+    findings: list[Finding] = []
+    try:
+        summary = safe_load_json(repo_root, manifest.hub_summary_output)
+        existing_md = safe_read_text(repo_root, manifest.hub_output_doc)
+    except (FileNotFoundError, ValueError) as error:
+        return {}, [Finding("HUB_MISSING", "ERROR", manifest.hub_output_doc, 1, str(error))]
+    if not isinstance(summary, dict) or summary.get("schema_version") != SCHEMA_VERSION:
+        return {}, [
+            Finding("HUB_INVALID_SCHEMA", "ERROR", manifest.hub_summary_output, 1, "Invalid hub JSON")
+        ]
+    expected_md = render_hub_markdown(manifest, summary)
+    findings.extend(find_egress_leaks(canonical_json_text(summary), manifest.hub_summary_output))
+    findings.extend(find_egress_leaks(existing_md, manifest.hub_output_doc))
+    _, existing_body, _ = split_frontmatter(existing_md)
+    _, expected_body, _ = split_frontmatter(expected_md)
+    if existing_body != expected_body:
+        findings.append(
+            Finding("HUB_DOC_DRIFT", "ERROR", manifest.hub_output_doc, 1, "HUB.md body drift")
+        )
+    return summary, findings

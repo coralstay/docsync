@@ -28,7 +28,7 @@ from docsync_core.facts import (
     verify_facts_integrity,
     write_facts_and_evidence,
 )
-from docsync_core.hub import sync_or_check_hub
+from docsync_core.hub import sync_or_check_hub, verify_committed_hub
 from docsync_core.io_guard import atomic_write_text, safe_load_json, safe_read_text
 from docsync_core.legacy import archive_legacy_docs
 from docsync_core.manifest import detect_repo_license, load_manifest
@@ -170,9 +170,24 @@ def run_sync(
     return verdict, summary, [item.to_dict() for item in findings], exit_code
 
 
+def _run_hub_offline_check(
+    repo_root: Path, manifest: DocsyncManifest, *, strict: bool
+) -> CommandOutcome:
+    hub_summary, findings = verify_committed_hub(repo_root, manifest)
+    if hub_summary:
+        findings.extend(_sync_or_check_slots(repo_root, manifest, hub_summary, check_only=True))
+        findings.extend(_sync_or_check_badges(repo_root, manifest, hub_summary, check_only=True))
+        findings.extend(lint_repository_claims(repo_root, manifest, hub_summary))
+    verdict, exit_code = _verdict_from_findings(findings, strict=strict)
+    summary = {"repository": manifest.repository, "findings": len(findings), "strict": strict}
+    return verdict, summary, [item.to_dict() for item in findings], exit_code
+
+
 def run_check(repo_root: Path, *, strict: bool = False) -> CommandOutcome:
     """Run fast offline integrity, re-parse, slot, badge, tech-stack, and claim checks."""
     manifest = load_manifest(repo_root)
+    if manifest.mode == "hub":
+        return _run_hub_offline_check(repo_root, manifest, strict=strict)
     findings = verify_facts_integrity(repo_root, manifest)
     try:
         facts = safe_load_json(repo_root, manifest.facts_output)

@@ -22,6 +22,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from docsync_core.commands import run_check
 from docsync_core.hub import sync_or_check_hub
 from docsync_core.legacy import archive_legacy_docs
 from docsync_core.manifest import load_manifest
@@ -138,6 +139,12 @@ class TestTechStackAndHub(unittest.TestCase):
             self.assertIn(r"\[phish\](https://evil.test)", hub_md)
             _, check_findings = sync_or_check_hub(hub_repo, workspace, manifest, check_only=True)
             self.assertEqual(check_findings, [])
+            verdict, _, offline_items, code = run_check(hub_repo, strict=True)
+            self.assertEqual((verdict, code, offline_items), ("PASS", 0, []))
+            (hub_repo / "docs/docsync/HUB.md").write_text(hub_md + "\ntampered\n", encoding="utf-8")
+            bad_verdict, _, bad_items, bad_code = run_check(hub_repo, strict=True)
+            self.assertEqual((bad_verdict, bad_code), ("FAIL", 1))
+            self.assertEqual(bad_items[0]["code"], "HUB_DOC_DRIFT")
 
     def test_archive_legacy_dry_run_and_copy(self) -> None:
         with tempfile.TemporaryDirectory() as sandbox:
