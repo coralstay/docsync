@@ -62,3 +62,25 @@ updated_date: '2026-12-19'
 6. **`.legacy/` 보존 격리 규약**:
    - 기존 구 포맷 리포트 문서를 새 포맷으로 전환할 때 원본을 삭제하지 않고 `<문서루트>/.legacy/`로 이동해 이력을 보존합니다.
    - `docsync` 입출력 커널은 `*.bak`, `*.legacy`, `.legacy/**` 경로를 자동으로 스캔·린트·주입 대상에서 제외합니다.
+
+---
+
+## 3. 저장소 목적별 `README.md` 5대 표준 아키타입 (`Reader-First Taxonomy`)
+
+모든 저장소에 동일한 템플릿을 기계적으로 복사하지 않고, **읽는 사람이 첫 화면 5초 안에 저장소의 목적과 다음 행동(실행·학습·참조)을 파악할 수 있도록** 저장소 목적에 따라 5가지 아키타입을 적용합니다.
+
+### 공통 필수 규칙 (전 아키타입 공통)
+
+1. **첫 문단 목적 명시**: 최상위 제목(`# <저장소명>`) 바로 아래 첫 문단에 이 저장소가 **무엇을 해결하기 위해 존재하는지**를 평이한 한국어 1~3문장으로 적습니다.
+2. **거시 목표 불변 원칙**: 워크스페이스 전체의 거시 목표(`AI로 개발하기 · 실험 1`, `AI로 개발하기 · 실험 2`, `토이 프로젝트 결과물`, `freeride`·`doctree` 계열 구분)는 프로필 대문(`.github-profile/README.md`)을 정본으로 유지하며 하위 저장소에서 임의로 변형하지 않습니다.
+3. **사실과 문서의 자동 일치**: 반복 변동하는 수치·버전·검증 판정은 수동 전사 대신 `docsync` 마커 슬롯·오프라인 `SVG` 배지·산문 주장 린트로 연결합니다.
+
+### 5대 아키타입 분류표
+
+| 아키타입 | 대상 저장소 유형 | 핵심 섹션 흐름 | 대표 저장소 |
+| :--- | :--- | :--- | :--- |
+| **A형 · 서비스·도구·작은 프로젝트 (`Settlebook` 표준형)** | 백엔드·프론트엔드 서비스, 실행 가능한 명령줄 도구, 독립 제어 엔진, 실험 아카이브 | 첫 문단 목적 → 시스템 아키텍처(`Mermaid`) → 확정 기술 스택·핵심 구성 표 → 실측 검증 결과 → 저장소 구조 트리 → 빠른 시작·지속적 통합 → 설계 결정(`Why · How · Verify · Limit`)·라이선스 | `settlebook`, `media-orchestrator`, `docsync`, `pg-orm-boundary-lab`, `canary-rollout-lab`, `enclave-ssh-queue`, `infra-cost-radar`, `session-checkpoints`, `central-docs-collector`, `agent-orchestrator` |
+| **B형 · 심화 학습·커널·실습 쇼케이스형** | 커널·시스템 프로그래밍, 장편 실습 커리큘럼, 인터랙티브 GitHub Pages 쇼케이스 | 첫 문단 목적 → 라이브 쇼케이스·녹화 화면 → 동작 흐름 → 단계별 학습 커리큘럼(`이론 → 사용하기 → 제작하기`) → 지원 환경 및 한계 → 문서 지도 | `ebpf-wire-to-code-tracer`, `omnivim`, `cli-showcase` |
+| **C형 · 원전·표준·연구 아카이브형** | 필독 논문 정본, 국제 공학 표준 기준서, 요구사항 공학 기준서 | 첫 문단 목적 → 체계·분류 요약 → 문서 구성 및 읽기 순서 안내 → 원전 출처·저작권 격리 경계 | `must-read-papers`, `engineering-standards`, `requirements-engineering` |
+| **D형 · `freeride` 수련 트랙 · `doctree` 파이프라인 계열** | 원서 추출·전사 툴체인(`doctree`) 및 도메인별 핸드크래프트 카타 트랙(`freeride/*`) | 첫 문단 목적(트랙 도메인 + `freeride`/`doctree`/실험 1 역할 연결) → 1:1 미러링 디렉터리 규격 → 실행·연계 도구 안내 | `freeride`, `freeride/doctree`, `freeride/handcrafted-python`, `freeride/*` 트랙 저장소 |
+| **E형 · 운영·장애·패키지·심볼릭 링크 최소형** | 단일 색인·패키지 탭·장애 포스트모템·비공개 유지보수 저장소 | 첫 문단 목적 → 바로 쓰는 색인 표·설치/운영 절차 → 공개·보안 경계 및 라이선스 | `bin`, `homebrew-tap`, `troubleshooting`, `upkeep` |

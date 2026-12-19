@@ -6,6 +6,17 @@
     "makefile_path": "Makefile",
     "workflow_dir": ".github/workflows"
   },
+  "slots": [
+    {
+      "file": "README.md",
+      "bindings": {
+        "docsync.summary": {
+          "kind": "block",
+          "template": "> **단일 정본 자체 검증 요약 (`docsync v1`)**: 종합 판정 **`{overall_status}`** · 라이선스 **`{license}`** (출력물 `CC0-1.0`) · 오프라인 Python 3.9+ 표준 라이브러리 전용 — [자체 검증 메타 리포트](docs/docsync/VERIFICATION.md) · [표준 문서 포맷 명세](docs/DOCUMENT_FORMAT_SPEC.md)"
+        }
+      }
+    }
+  ],
   "badges": [
     {
       "output": "docs/badges/license.svg",
