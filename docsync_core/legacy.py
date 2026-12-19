@@ -75,6 +75,16 @@ def _archive_single_entry(
 
 def _render_legacy_readme(manifest: DocsyncManifest, records: list[dict[str, Any]]) -> str:
     lines = [
+        "---",
+        "title: legacy-docs-archive",
+        f"description: '{manifest.repository} docsync 표준 문서 포맷 v1 전환 이전 구 문서 아카이브 색인'",
+        "authors: [coralstay, ai-antigravity]",
+        f"license: {manifest.repo_license}",
+        "status: draft",
+        "created_date: '2026-12-19'",
+        "updated_date: '2026-12-19'",
+        "---",
+        "",
         f"# Legacy Documentation Archive (`{manifest.repository}`)",
         "",
         "> 이 디렉터리(`.legacy/`)는 `docsync` 표준 문서 포맷 v1 전환 이전의 구(Legacy) 문서를 읽기 전용으로 보존하는 아카이브입니다.",

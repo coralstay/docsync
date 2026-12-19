@@ -243,9 +243,9 @@ def run_hub(
         check_only=check_only,
         use_git_show=use_git_show,
     )
-    if not findings and manifest.slots:
+    if summary_data and manifest.slots:
         findings.extend(_sync_or_check_slots(repo_root, manifest, summary_data, check_only=check_only))
-    if not findings and manifest.badges:
+    if summary_data and manifest.badges:
         findings.extend(_sync_or_check_badges(repo_root, manifest, summary_data, check_only=check_only))
     verdict, exit_code = _verdict_from_findings(findings, strict=True)
     return (

@@ -253,25 +253,23 @@ def verify_facts_integrity(repo_root: Path, manifest: DocsyncManifest) -> list[F
     return findings
 
 
+def _step_fact_segment(current: Any, segment: str, dotted_key: str) -> Any:
+    if isinstance(current, dict) and segment in current:
+        return current[segment]
+    if isinstance(current, list):
+        for entry in current:
+            if not isinstance(entry, dict):
+                continue
+            if str(entry.get("id", "")) == segment or str(entry.get("slug", "")) == segment:
+                return entry
+    raise KeyError(f"Fact key not found: {dotted_key}")
+
+
 def resolve_fact_value(facts: dict[str, Any], dotted_key: str) -> Any:
-    """Resolve a dotted key like 'snapshots.junit_backend.metrics.passed' safely."""
-    parts = dotted_key.split(".")
-    if parts[0] == "snapshots" and len(parts) >= 2:
-        snapshot_id = parts[1]
-        snapshot_map = {
-            str(item.get("id")): item for item in (facts.get("snapshots") or [])
-        }
-        if snapshot_id not in snapshot_map:
-            raise KeyError(f"Snapshot id not found: {snapshot_id}")
-        current: Any = snapshot_map[snapshot_id]
-        remaining = parts[2:]
-    else:
-        current = facts
-        remaining = parts
-    for segment in remaining:
-        if not isinstance(current, dict) or segment not in current:
-            raise KeyError(f"Fact key not found: {dotted_key}")
-        current = current[segment]
+    """Resolve a dotted key across dicts and id/slug-keyed lists safely."""
+    current: Any = facts
+    for segment in dotted_key.split("."):
+        current = _step_fact_segment(current, segment, dotted_key)
     return current
 
 

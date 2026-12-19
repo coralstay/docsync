@@ -101,13 +101,17 @@ def _validate_downstream_facts(payload: Any, source: HubSourceSpec) -> dict[str,
         raise SecurityGuardError(f"Downstream snapshots must be a list: {source.slug}")
     clean_snapshots = [_validate_downstream_snapshot(item, source.slug) for item in snapshots]
     live_code = payload.get("live_code")
+    sorted_snapshots = sorted(clean_snapshots, key=lambda entry: entry["id"])
+    passed_count = sum(1 for item in sorted_snapshots if item.get("status") == "PASS")
     return {
         "slug": source.slug,
         "repository": source.repository,
         "license": str(payload.get("license") or "UNLICENSED"),
         "overall_status": overall,
         "live_code": live_code if isinstance(live_code, dict) else {},
-        "snapshots": sorted(clean_snapshots, key=lambda entry: entry["id"]),
+        "snapshot_count": len(sorted_snapshots),
+        "passed_snapshots": passed_count,
+        "snapshots": sorted_snapshots,
     }
 
 
@@ -126,11 +130,15 @@ def build_hub_summary(
         repos.append(repo_facts)
     statuses = {item["overall_status"] for item in repos}
     overall = "FAIL" if "FAIL" in statuses else ("WARN" if "WARN" in statuses else "PASS")
+    total_snapshots = sum(int(item.get("snapshot_count", 0)) for item in repos)
+    passed_snapshots = sum(int(item.get("passed_snapshots", 0)) for item in repos)
     return {
         "schema_version": SCHEMA_VERSION,
         "hub_repository": manifest.repository,
         "overall_status": overall,
         "repository_count": len(repos),
+        "total_snapshots": total_snapshots,
+        "passed_snapshots": passed_snapshots,
         "repositories": repos,
     }
 

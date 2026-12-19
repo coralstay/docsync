@@ -121,12 +121,24 @@ class TestFactsAndParsers(unittest.TestCase):
         facts = {
             "live_code": {"archunit_rule_count": 23},
             "snapshots": [{"id": "junit", "metrics": {"passed": 89, "tests": 89}}],
+            "repositories": [
+                {
+                    "slug": "media-orchestrator",
+                    "passed_snapshots": 13,
+                    "snapshot_count": 13,
+                    "snapshots": [{"id": "pytest", "metrics": {"passed": 93, "tests": 93}}],
+                }
+            ],
         }
         rendered = render_template_from_facts(
-            "JUnit {snapshots.junit.metrics.passed}/{snapshots.junit.metrics.tests} · ArchUnit {live_code.archunit_rule_count}",
+            "JUnit {snapshots.junit.metrics.passed}/{snapshots.junit.metrics.tests} · "
+            "ArchUnit {live_code.archunit_rule_count} · "
+            "MO {repositories.media-orchestrator.snapshots.pytest.metrics.passed}/"
+            "{repositories.media-orchestrator.snapshots.pytest.metrics.tests} "
+            "({repositories.media-orchestrator.passed_snapshots}/{repositories.media-orchestrator.snapshot_count})",
             facts,
         )
-        self.assertEqual(rendered, "JUnit 89/89 · ArchUnit 23")
+        self.assertEqual(rendered, "JUnit 89/89 · ArchUnit 23 · MO 93/93 (13/13)")
 
 
 if __name__ == "__main__":

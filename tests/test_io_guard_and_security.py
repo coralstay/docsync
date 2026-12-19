@@ -142,7 +142,7 @@ class TestIoGuardAndSecurity(unittest.TestCase):
         self.assertIn("LEAK_GCP_TOKEN", codes)
         cleaned = sanitize_public_text(dirty)
         self.assertEqual(find_egress_leaks(cleaned, "facts.v1.json"), [])
-        self.assertEqual(escape_markdown_cell("a | [b](c)\n<img src=x>"), r"a \| \[b\]\(c\) \<img src=x\>")
+        self.assertEqual(escape_markdown_cell("a | [b](c)\n<img src=x>"), r"a \| \[b\](c) \<img src=x\>")
         with self.assertRaises(ValueError):
             validate_single_line_yaml_scalar("line1\n---\ninjected", "title")
 

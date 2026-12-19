@@ -135,7 +135,7 @@ class TestTechStackAndHub(unittest.TestCase):
             self.assertEqual(findings, [])
             hub_md = (hub_repo / "docs/docsync/HUB.md").read_text(encoding="utf-8")
             self.assertNotIn("[phish](https://evil.test)", hub_md)
-            self.assertIn(r"\[phish\]\(https://evil.test\)", hub_md)
+            self.assertIn(r"\[phish\](https://evil.test)", hub_md)
             _, check_findings = sync_or_check_hub(hub_repo, workspace, manifest, check_only=True)
             self.assertEqual(check_findings, [])
 

@@ -50,7 +50,7 @@ EGRESS_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-MARKDOWN_SPECIAL_RE = re.compile(r"([\\|`\[\]()<>&])")
+MARKDOWN_SPECIAL_RE = re.compile(r"([\\|`\[\]<>&])")
 
 
 def sanitize_public_text(text: str) -> str:
