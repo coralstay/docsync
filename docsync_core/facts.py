@@ -51,6 +51,7 @@ from docsync_core.parsers_json import (
     parse_trivy_config_json,
     parse_vitest_json,
 )
+from docsync_core.parsers_systems import parse_ebpf_sla_json
 from docsync_core.parsers_xml import (
     parse_jacoco_xml,
     parse_junit_dir,
@@ -80,6 +81,7 @@ PARSER_REGISTRY: dict[str, ParserFunc] = {
     "exit_code_json": parse_exit_code_json,
     "ops_summary_json": parse_ops_summary_json,
     "cli_audit_json": parse_cli_audit_json,
+    "ebpf_sla_json": parse_ebpf_sla_json,
 }
 
 TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_.-]+)\}")

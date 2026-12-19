@@ -114,9 +114,11 @@ class TestDocMatrixAndFormat(unittest.TestCase):
                 "- **핵심 정본 · 읽기 순서**: [체계 분류](docs/taxonomy.md)\n"
                 "- **체계 · 문서 지도**: [체계 분류](docs/taxonomy.md) · [전체 문서](docs/README.md)\n"
                 "- **감사 · 출처**: [감사 원장](https://github.com/coralstay/canon-demo/blob/main/docs/audit.md) · [참고 자료](./references/README.md)\n\n"
-                "| 항목 | 상태 |\n"
-                "| :--- | :---: |\n"
-                "| 정본 | 완료 |\n"
+                "## 1. 핵심 구조\n\n| 항목 | 상태 |\n| :--- | :---: |\n| 정본 | 완료 |\n\n"
+                "## 2. 저장소 구조\n\n```text\ndocs/\n```\n\n"
+                "## 3. 빠른 시작\n\n```bash\ndocsync check --strict .\n```\n\n"
+                "## 4. 문서 지도\n\n- [전체 문서](docs/README.md)\n\n"
+                "## 5. 적용 경계 및 라이선스\n\nMIT\n"
             )
             (root / "README.md").write_text(good_readme, encoding="utf-8")
             manifest = load_manifest(root)
@@ -130,6 +132,7 @@ class TestDocMatrixAndFormat(unittest.TestCase):
                 "- **실측 · 특징**: 수치\n"
                 "- **핵심 정본 · 읽기 순서**: [체계 분류](docs/taxonomy.md)\n"
                 "- **체계 · 문서 지도**: [깨진 링크](docs/missing.md)\n\n"
+                "## 🚀 1. 핵심 구조\n\n"
                 "| 열1 | 열2 |\n"
                 "| :--- | :--- |\n"
                 "| 값1 |\n"
@@ -142,6 +145,8 @@ class TestDocMatrixAndFormat(unittest.TestCase):
             self.assertIn("DOC_BROKEN_LINK", codes)
             self.assertIn("README_SUMMARY_MISSING", codes)
             self.assertIn("README_TABLE_MALFORMED", codes)
+            self.assertIn("README_HEADING_EMOJI", codes)
+            self.assertIn("README_SECTION_MISSING", codes)
 
     def test_scaffold_proposes_readme_and_never_overwrites_existing_docs(self) -> None:
         with tempfile.TemporaryDirectory() as sandbox:

@@ -59,6 +59,7 @@ VALID_PARSERS = frozenset(
         "exit_code_json",
         "ops_summary_json",
         "cli_audit_json",
+        "ebpf_sla_json",
     }
 )
 ALLOWED_V2_TOP_KEYS = frozenset(
@@ -106,7 +107,16 @@ ALLOWED_V1_CLAIM_KEYS = frozenset(
 )
 ALLOWED_TECH_STACK_KEYS = frozenset({"catalog_path", "out_dir"})
 ALLOWED_README_FORMAT_KEYS = frozenset(
-    {"files", "check_summary_card", "check_relative_links", "check_tables", "min_doc_chars"}
+    {
+        "files",
+        "check_summary_card",
+        "check_sections",
+        "forbid_heading_emoji",
+        "check_relative_links",
+        "check_tables",
+        "max_readme_lines",
+        "min_doc_chars",
+    }
 )
 
 
@@ -283,8 +293,11 @@ def _parse_readme_format(raw: dict[str, Any], schema_version: int) -> ReadmeForm
         return ReadmeFormatSpec(
             files=files,
             check_summary_card=False,
+            check_sections=False,
+            forbid_heading_emoji=False,
             check_relative_links=bool(raw_claim.get("check_relative_links", True)),
             check_tables=True,
+            max_readme_lines=0,
         )
     raw_fmt = raw.get("readme_format") or {}
     if not isinstance(raw_fmt, dict):
@@ -292,13 +305,17 @@ def _parse_readme_format(raw: dict[str, Any], schema_version: int) -> ReadmeForm
     _require_allowed_keys(raw_fmt, ALLOWED_README_FORMAT_KEYS, "readme_format")
     files = tuple(str(item) for item in (raw_fmt.get("files") or ["README.md"]))
     min_chars = int(raw_fmt.get("min_doc_chars", 40))
-    if min_chars < 1:
-        raise SecurityGuardError("readme_format.min_doc_chars must be >= 1")
+    max_lines = int(raw_fmt.get("max_readme_lines", 220))
+    if min_chars < 1 or max_lines < 0:
+        raise SecurityGuardError("readme_format numeric thresholds out of range")
     return ReadmeFormatSpec(
         files=files,
         check_summary_card=bool(raw_fmt.get("check_summary_card", True)),
+        check_sections=bool(raw_fmt.get("check_sections", True)),
+        forbid_heading_emoji=bool(raw_fmt.get("forbid_heading_emoji", True)),
         check_relative_links=bool(raw_fmt.get("check_relative_links", True)),
         check_tables=bool(raw_fmt.get("check_tables", True)),
+        max_readme_lines=max_lines,
         min_doc_chars=min_chars,
     )
 

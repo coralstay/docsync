@@ -37,8 +37,11 @@
       "properties": {
         "files": { "type": "array", "items": { "type": "string" } },
         "check_summary_card": { "type": "boolean", "default": true },
+        "check_sections": { "type": "boolean", "default": true },
+        "forbid_heading_emoji": { "type": "boolean", "default": true },
         "check_relative_links": { "type": "boolean", "default": true },
         "check_tables": { "type": "boolean", "default": true },
+        "max_readme_lines": { "type": "integer", "minimum": 0, "default": 220 },
         "min_doc_chars": { "type": "integer", "minimum": 1, "default": 40 }
       }
     },
@@ -75,7 +78,8 @@
               "actionlint_json",
               "exit_code_json",
               "ops_summary_json",
-              "cli_audit_json"
+              "cli_audit_json",
+              "ebpf_sla_json"
             ]
           },
           "raw_path": { "type": "string" },

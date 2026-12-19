@@ -58,6 +58,15 @@ class ProjectTypeSpec:
         )
 
 
+STANDARD_H2_SECTIONS: tuple[str, ...] = (
+    "1. 핵심 구조",
+    "2. 저장소 구조",
+    "3. 빠른 시작",
+    "4. 문서 지도",
+    "5. 적용 경계 및 라이선스",
+)
+
+
 DOC_ROLES: dict[str, DocRoleSpec] = {
     "architecture": DocRoleSpec("architecture", "아키텍처", "design", "docs/architecture.md"),
     "database": DocRoleSpec("database", "데이터베이스 설계", "design", "docs/database-design.md"),
@@ -109,7 +118,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "references",
         ),
         optional_docs=("cost_guardrail", "benchmark"),
-        required_h2_sections=("시스템 아키텍처", "저장소 구조", "빠른 시작"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "system_tool": ProjectTypeSpec(
         type_id="system_tool",
@@ -129,7 +138,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "references",
         ),
         optional_docs=("benchmark", "runbook", "tech_stack"),
-        required_h2_sections=("동작 흐름", "빠른 설치 및 실행", "지원 환경 및 한계"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "cli_engine": ProjectTypeSpec(
         type_id="cli_engine",
@@ -148,7 +157,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "references",
         ),
         optional_docs=("database", "deployment", "hook_policy", "tech_stack"),
-        required_h2_sections=("시스템 아키텍처", "저장소 구조", "빠른 시작"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "verification_lab": ProjectTypeSpec(
         type_id="verification_lab",
@@ -166,7 +175,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "references",
         ),
         optional_docs=("database", "deployment", "ops_report", "cost_guardrail"),
-        required_h2_sections=("실험 설계 및 범위", "저장소 구조", "빠른 실행"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "research_archive": ProjectTypeSpec(
         type_id="research_archive",
@@ -182,7 +191,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "references",
         ),
         optional_docs=("architecture", "verification"),
-        required_h2_sections=("체계 분류 및 읽기 순서", "출처 및 격리 경계"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "learning_track": ProjectTypeSpec(
         type_id="learning_track",
@@ -197,7 +206,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "references",
         ),
         optional_docs=("architecture", "cicd", "verification"),
-        required_h2_sections=("디렉터리 규격", "실습 실행 및 검증"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "meta_ops": ProjectTypeSpec(
         type_id="meta_ops",
@@ -211,7 +220,7 @@ PROJECT_TYPES: dict[str, ProjectTypeSpec] = {
             "docs_index",
         ),
         optional_docs=("deployment", "cicd", "verification", "references"),
-        required_h2_sections=("구성 및 목록", "운영 및 보안 경계"),
+        required_h2_sections=STANDARD_H2_SECTIONS,
     ),
     "profile_hub": ProjectTypeSpec(
         type_id="profile_hub",

@@ -57,6 +57,16 @@ def _seed_sample_repo(root: Path) -> None:
         json.dumps({"Results": [{"MisconfSummary": {"Successes": 42}, "Misconfigurations": []}]}),
         encoding="utf-8",
     )
+    (root / "raw/ebpf.json").write_text(
+        json.dumps(
+            {
+                "pillar1_bpf_profiling": {"ringbuf_drops": 0, "total_bpf_memlock_mib": 21.21},
+                "pillar2_kretprobe_nmissed": {"all_zero_nmissed": True},
+                "pillar3_openloop_sla": {"rated_sla_rps": 1000, "max_zero_drop_rps": 8000},
+            }
+        ),
+        encoding="utf-8",
+    )
     manifest = {
         "schema_version": 2,
         "repository": "coralstay/sample",
@@ -67,6 +77,7 @@ def _seed_sample_repo(root: Path) -> None:
             {"id": "pit", "parser": "pitest_xml", "raw_path": "raw/pit.xml", "title": "PIT", "min_score": 60.0},
             {"id": "vitest", "parser": "vitest_json", "raw_path": "raw/vitest.json", "title": "Vitest"},
             {"id": "trivy", "parser": "trivy_config_json", "raw_path": "raw/trivy.json", "title": "Trivy"},
+            {"id": "ebpf_sla", "parser": "ebpf_sla_json", "raw_path": "raw/ebpf.json", "title": "eBPF SLA"},
         ],
     }
     (root / ".docsync.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -88,6 +99,9 @@ class TestFactsAndParsers(unittest.TestCase):
             self.assertEqual(junit_snap["metrics"]["archunit_total"], 23)
             pit_snap = [item for item in facts["snapshots"] if item["id"] == "pit"][0]
             self.assertEqual(pit_snap["metrics"]["score_percent"], 66.67)
+            ebpf_snap = [item for item in facts["snapshots"] if item["id"] == "ebpf_sla"][0]
+            self.assertEqual(ebpf_snap["status"], "PASS")
+            self.assertEqual(ebpf_snap["metrics"]["max_zero_drop_rps"], 8000)
 
             write_facts_and_evidence(root, manifest, facts, evidence)
             self.assertEqual(verify_facts_integrity(root, manifest), [])

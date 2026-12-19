@@ -64,6 +64,12 @@ def format_snapshot_summary(kind: str, metrics: dict[str, Any]) -> str:
         return f"운영 {metrics.get('checks_passed', 0)}/{metrics.get('checks_total', 0)} · 월 정가 ${gross} / 실부담 ${net}"
     if kind == "cli_audit.v1":
         return f"통과 {metrics.get('pass', 0)} · 경고 {metrics.get('warn', 0)} · 실패 {metrics.get('fail', 0)}"
+    if kind == "ebpf_sla.v1":
+        return (
+            f"드롭 {metrics.get('ringbuf_drops', 0)}건 · kretprobe 누락 0={metrics.get('all_zero_nmissed')} · "
+            f"정격 {metrics.get('rated_sla_rps', 0)} RPS (최대 {metrics.get('max_zero_drop_rps', 0)} RPS) · "
+            f"BPF {metrics.get('memlock_mib', 0)} MiB"
+        )
     return ", ".join(f"{key}={value}" for key, value in sorted(metrics.items()))
 
 

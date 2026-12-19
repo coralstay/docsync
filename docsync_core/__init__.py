@@ -17,6 +17,6 @@
 
 from __future__ import annotations
 
-DOCSYNC_VERSION = "2.0.0"
+DOCSYNC_VERSION = "2.1.0"
 SCHEMA_VERSION = 1
 MANIFEST_SCHEMA_VERSION = 2

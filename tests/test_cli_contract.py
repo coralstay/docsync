@@ -110,7 +110,7 @@ class TestCliContract(unittest.TestCase):
                     "security": "README.md",
                     "docs_index": "README.md",
                 },
-                "readme_format": {"check_summary_card": False},
+                "readme_format": {"check_summary_card": False, "check_sections": False},
                 "raw_collectors": [
                     {"id": "gitleaks", "parser": "gitleaks_json", "raw_path": "raw/gitleaks.json", "title": "Gitleaks"}
                 ],

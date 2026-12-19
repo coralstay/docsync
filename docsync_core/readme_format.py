@@ -32,6 +32,11 @@ from docsync_core.redaction import find_egress_leaks
 
 FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 H1_RE = re.compile(r"^#\s+\S")
+H2_RE = re.compile(r"^##\s+(.+)$")
+ANY_HEADING_RE = re.compile(r"^#{1,6}\s+(.+)$")
+EMOJI_RE = re.compile(
+    r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u23E9-\u23FA\u2B50\uFE0F]"
+)
 SUMMARY_BULLET_RE = re.compile(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*:\s*(.*)$")
 TABLE_SEP_RE = re.compile(r"^\|(?:\s*:?-+:?\s*\|)+$")
 MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[(?:!\[[^\]]*\]\([^)]+\)|[^\]]+)\]\(([^)\s]+)\)")
@@ -200,8 +205,82 @@ def _check_summary_card_labels(
     return findings
 
 
+def _check_heading_emojis(rel_path: str, lines: list[tuple[int, str]]) -> list[Finding]:
+    findings: list[Finding] = []
+    for line_no, text in lines:
+        heading = ANY_HEADING_RE.match(text.strip())
+        if heading and EMOJI_RE.search(heading.group(1)):
+            findings.append(
+                Finding(
+                    code="README_HEADING_EMOJI",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=line_no,
+                    message=f"Decorative emoji forbidden in Markdown heading: {heading.group(1)}",
+                )
+            )
+    return findings
+
+
+def _check_standard_sections(
+    rel_path: str, lines: list[tuple[int, str]], expected_sections: tuple[str, ...]
+) -> list[Finding]:
+    found_h2: dict[str, int] = {}
+    for line_no, text in lines:
+        match = H2_RE.match(text.strip())
+        if match:
+            title = match.group(1).strip()
+            if title not in found_h2:
+                found_h2[title] = line_no
+    findings: list[Finding] = []
+    last_line = -1
+    for expected in expected_sections:
+        line_no = found_h2.get(expected)
+        if line_no is None:
+            findings.append(
+                Finding(
+                    code="README_SECTION_MISSING",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=1,
+                    message=f"Missing standard H2 section '## {expected}'",
+                )
+            )
+            continue
+        if line_no < last_line:
+            findings.append(
+                Finding(
+                    code="README_SECTION_ORDER",
+                    severity="ERROR",
+                    path=rel_path,
+                    line=line_no,
+                    message=f"Standard H2 section '## {expected}' is out of canonical order",
+                )
+            )
+        last_line = max(last_line, line_no)
+    return findings
+
+
+def _check_line_budget(rel_path: str, body: str, max_lines: int) -> list[Finding]:
+    body_lines = len(body.splitlines())
+    if max_lines <= 0 or body_lines <= max_lines:
+        return []
+    return [
+        Finding(
+            code="README_TOO_LONG",
+            severity="WARN",
+            path=rel_path,
+            line=1,
+            message=(
+                f"README.md body has {body_lines} lines (limit {max_lines}); "
+                "move detailed guides to docs/ and keep README concise"
+            ),
+        )
+    ]
+
+
 def _check_readme_h1_and_summary(
-    rel_path: str, lines: list[tuple[int, str]], manifest: DocsyncManifest
+    rel_path: str, body: str, lines: list[tuple[int, str]], manifest: DocsyncManifest
 ) -> list[Finding]:
     findings: list[Finding] = []
     h1_lines = [num for num, text in lines if H1_RE.match(text.strip())]
@@ -215,12 +294,18 @@ def _check_readme_h1_and_summary(
                 message=f"README.md must contain exactly 1 top-level H1 heading (found {len(h1_lines)})",
             )
         )
-    if not manifest.project_type or not manifest.readme_format.check_summary_card:
+    fmt = manifest.readme_format
+    if fmt.forbid_heading_emoji:
+        findings.extend(_check_heading_emojis(rel_path, lines))
+    if not manifest.project_type:
         return findings
     spec = get_project_type_spec(manifest.project_type)
-    if not spec.require_five_part_summary:
-        return findings
-    findings.extend(_check_summary_card_labels(rel_path, lines, spec.summary_labels))
+    if fmt.check_summary_card and spec.require_five_part_summary:
+        findings.extend(_check_summary_card_labels(rel_path, lines, spec.summary_labels))
+    if fmt.check_sections and spec.required_h2_sections:
+        findings.extend(_check_standard_sections(rel_path, lines, spec.required_h2_sections))
+    if spec.require_five_part_summary:
+        findings.extend(_check_line_budget(rel_path, body, fmt.max_readme_lines))
     return findings
 
 
@@ -259,7 +344,7 @@ def lint_repository_format(repo_root: Path, manifest: DocsyncManifest) -> list[F
         if fmt.check_tables:
             findings.extend(_check_tables_in_lines(rel_path, active_lines))
         if rel_path == "README.md":
-            findings.extend(_check_readme_h1_and_summary(rel_path, active_lines, manifest))
+            findings.extend(_check_readme_h1_and_summary(rel_path, body, active_lines, manifest))
     if not readme_text and (repo_root / "README.md").is_file():
         readme_text = safe_read_text(repo_root, "README.md")
     findings.extend(verify_document_matrix(repo_root, manifest, readme_text))

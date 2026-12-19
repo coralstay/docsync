@@ -101,8 +101,11 @@ class ReadmeFormatSpec:
 
     files: tuple[str, ...] = ("README.md",)
     check_summary_card: bool = True
+    check_sections: bool = True
+    forbid_heading_emoji: bool = True
     check_relative_links: bool = True
     check_tables: bool = True
+    max_readme_lines: int = 220
     min_doc_chars: int = 40
 
 
