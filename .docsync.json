@@ -47,5 +47,19 @@
       "value_template": "{overall_status} · Offline Stdlib",
       "color": "#1f883d"
     }
+  ],
+  "raw_collectors": [
+    {
+      "id": "unittest_suite",
+      "parser": "junit_file",
+      "raw_path": "docs/docsync/raw/unittest.junit.xml",
+      "title": "문서 매트릭스·보안·원시 파서·SVG 배지·허브 단위 테스트 (unittest)"
+    },
+    {
+      "id": "gitleaks",
+      "parser": "gitleaks_json",
+      "raw_path": "docs/docsync/raw/gitleaks.json",
+      "title": "비밀 키 유출 감사 (gitleaks)"
+    }
   ]
 }

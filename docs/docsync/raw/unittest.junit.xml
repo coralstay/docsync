@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+  <testsuite name="test_cli_contract.TestCliContract" tests="4" failures="0" errors="0" skipped="0">
+    <testcase classname="test_cli_contract.TestCliContract" name="test_broken_pipe_exits_141_without_stderr" />
+    <testcase classname="test_cli_contract.TestCliContract" name="test_end_to_end_sync_check_and_drift_detection" />
+    <testcase classname="test_cli_contract.TestCliContract" name="test_help_version_and_unknown_flag" />
+    <testcase classname="test_cli_contract.TestCliContract" name="test_six_key_json_envelope_and_ndjson" />
+  </testsuite>
+  <testsuite name="test_doc_matrix_and_format.TestDocMatrixAndFormat" tests="5" failures="0" errors="0" skipped="0">
+    <testcase classname="test_doc_matrix_and_format.TestDocMatrixAndFormat" name="test_preserves_fenced_examples_and_yaml_frontmatter_date" />
+    <testcase classname="test_doc_matrix_and_format.TestDocMatrixAndFormat" name="test_rejects_nested_unclosed_and_missing_slots" />
+    <testcase classname="test_doc_matrix_and_format.TestDocMatrixAndFormat" name="test_scaffold_proposes_readme_and_never_overwrites_existing_docs" />
+    <testcase classname="test_doc_matrix_and_format.TestDocMatrixAndFormat" name="test_v1_manifest_emits_deprecation_warning_without_crashing" />
+    <testcase classname="test_doc_matrix_and_format.TestDocMatrixAndFormat" name="test_v2_matrix_passes_when_complete_and_catches_missing_stub_unlinked_and_table" />
+  </testsuite>
+  <testsuite name="test_facts_and_parsers.TestFactsAndParsers" tests="2" failures="0" errors="0" skipped="0">
+    <testcase classname="test_facts_and_parsers.TestFactsAndParsers" name="test_collect_write_verify_and_detect_tampering" />
+    <testcase classname="test_facts_and_parsers.TestFactsAndParsers" name="test_template_rendering_from_facts" />
+  </testsuite>
+  <testsuite name="test_io_guard_and_security.TestIoGuardAndSecurity" tests="9" failures="0" errors="0" skipped="0">
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_atomic_write_and_json_roundtrip" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_blocks_owner_only_0600_files" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_blocks_parent_traversal_and_symlinks" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_blocks_quarantined_legacy_and_secret_paths" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_blocks_xml_doctype_and_duplicate_json_keys" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_license_auto_detection" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_manifest_rejects_unknown_executable_fields" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_redaction_egress_leak_and_escaping" />
+    <testcase classname="test_io_guard_and_security.TestIoGuardAndSecurity" name="test_safe_single_filename_validation" />
+  </testsuite>
+  <testsuite name="test_svg_badge.TestSvgBadge" tests="4" failures="0" errors="0" skipped="0">
+    <testcase classname="test_svg_badge.TestSvgBadge" name="test_nfc_and_nfd_hangul_produce_identical_width_and_svg" />
+    <testcase classname="test_svg_badge.TestSvgBadge" name="test_proportional_width_respects_wide_and_narrow_glyphs" />
+    <testcase classname="test_svg_badge.TestSvgBadge" name="test_svg_xml_injection_is_safely_escaped" />
+    <testcase classname="test_svg_badge.TestSvgBadge" name="test_wcag_ink_selection_and_dark_mode_border" />
+  </testsuite>
+  <testsuite name="test_tech_stack_and_hub.TestTechStackAndHub" tests="4" failures="0" errors="0" skipped="0">
+    <testcase classname="test_tech_stack_and_hub.TestTechStackAndHub" name="test_archive_legacy_dry_run_and_copy" />
+    <testcase classname="test_tech_stack_and_hub.TestTechStackAndHub" name="test_tech_stack_blocks_filename_traversal_and_moving_refs" />
+    <testcase classname="test_tech_stack_and_hub.TestTechStackAndHub" name="test_tech_stack_sync_and_check_roundtrip" />
+    <testcase classname="test_tech_stack_and_hub.TestTechStackAndHub" name="test_zero_trust_hub_escapes_markdown_and_is_timestamp_free" />
+  </testsuite>
+</testsuites>

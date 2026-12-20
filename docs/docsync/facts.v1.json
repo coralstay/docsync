@@ -4,5 +4,29 @@
   "overall_status": "PASS",
   "repository": "coralstay/docsync",
   "schema_version": 1,
-  "snapshots": []
+  "snapshots": [
+    {
+      "id": "gitleaks",
+      "kind": "security_findings.v1",
+      "metrics": {
+        "findings": 0
+      },
+      "status": "PASS",
+      "title": "비밀 키 유출 감사 (gitleaks)"
+    },
+    {
+      "id": "unittest_suite",
+      "kind": "test_suite.v1",
+      "metrics": {
+        "errors": 0,
+        "failures": 0,
+        "passed": 28,
+        "skipped": 0,
+        "suites": 6,
+        "tests": 28
+      },
+      "status": "PASS",
+      "title": "문서 매트릭스·보안·원시 파서·SVG 배지·허브 단위 테스트 (unittest)"
+    }
+  ]
 }
