@@ -13,6 +13,7 @@
   ],
   "exclude": [
     "schemas/**",
+    "docs/docsync/raw/**",
     "**/*.bak",
     "**/*.legacy",
     "**/.legacy/**"
