@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "repo": "docsync",
+  "license": "AGPL-3.0-only",
+  "created_date": "2026-12-24",
+  "updated_date": "2026-12-24",
+  "overview_title": "docsync 기술 스택 · 공식 문서 · 표준·오픈소스 추적 허브",
+  "overview_description": "docsync 오프라인 결정론적 문서일치 엔진의 Python 3.9+ 표준 라이브러리 L0~L3 아키텍처, POSIX 보안 I/O, JSON Schema 2020-12, WCAG SVG 배지 및 자체 CI 검증 전 기술 스택 추적 지도",
+  "related_docs": [
+    {
+      "label": "표준 문서 포맷 정본 (DOCUMENT_FORMAT_SPEC.md)",
+      "path": "../DOCUMENT_FORMAT_SPEC.md"
+    },
+    {
+      "label": "보안 · 입출력 경계 (SECURITY_BOUNDARY.md)",
+      "path": "../SECURITY_BOUNDARY.md"
+    },
+    {
+      "label": "자체 검증 리포트 (VERIFICATION.md)",
+      "path": "../docsync/VERIFICATION.md"
+    },
+    {
+      "label": "참고 규격 (references/README.md)",
+      "path": "../../references/README.md"
+    }
+  ],
+  "domains": [
+    {
+      "id": "01-offline-stdlib-engine",
+      "filename": "01-offline-stdlib-engine.md",
+      "title": "01. L0~L3 무의존 Python 엔진 · POSIX 보안 I/O · 스키마 · SVG 배지",
+      "summary": "Python 3.9+ 표준 라이브러리 L0~L3 모듈, POSIX O_NOFOLLOW/O_EXCL 보안 I/O, JSON Schema 2020-12·CommonMark 슬롯, 오프라인 WCAG 2.1 SVG 배지"
+    },
+    {
+      "id": "02-ci-actions-and-quality",
+      "filename": "02-ci-actions-and-quality.md",
+      "title": "02. GitHub Actions 복합 액션 · 교차 버전 매트릭스 · 자체 품질 게이트",
+      "summary": "GitHub Actions 복합 액션(check/sync/hub)·Python 3.9/3.12 매트릭스 CI, unittest, Ruff·source-header·Gitleaks·actionlint, arch-fitness·cli-audit 도그푸딩"
+    }
+  ],
+  "technologies": [
+    {
+      "id": "python-stdlib-l0-l3",
+      "domain": "01-offline-stdlib-engine",
+      "name": "Python 3.9+ Standard Library (L0~L3 Offline Engine)",
+      "version": "Python 3.9 ~ 3.14 (외부 패키지 0개)",
+      "category": "문서일치 핵심 엔진",
+      "role": "XML/JSON 원시 재파싱(L1), T1~T7 문서 매트릭스·README 가독성(L2), 슬롯·허브·배지 생성(L3)을 외부 의존성 없이 수행",
+      "official_doc_root": "https://docs.python.org/3/library/index.html",
+      "source_kind": "open_source",
+      "oss_repo": "https://github.com/python/cpython",
+      "oss_ref": "v3.12.8",
+      "used_in": [
+        {
+          "path": "docsync.py",
+          "note": "CLI 실행 진입점"
+        },
+        {
+          "path": "docsync_core/cli.py",
+          "note": "서브커맨드(status/sync/check/lint/scaffold/badges/hub/schema) 라우터"
+        },
+        {
+          "path": "docsync_core/facts.py",
+          "note": "원시 XML/JSON 재파싱 및 SHA-256 증거 봉인"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "Python xml.etree & json & hashlib",
+          "url": "https://docs.python.org/3/library/xml.etree.elementtree.html",
+          "principle": "정규식 코드 추출 없이 구조화 원시 산출물만 재파싱하고 SHA-256 봉인"
+        }
+      ],
+      "oss_traces": []
+    },
+    {
+      "id": "posix-secure-io",
+      "domain": "01-offline-stdlib-engine",
+      "name": "POSIX.1 Secure I/O (O_NOFOLLOW · O_EXCL)",
+      "version": "POSIX.1-2024 · L0 I/O Guard",
+      "category": "보안 입출력 커널",
+      "role": "심볼릭 링크 탈출(O_NOFOLLOW), 기존 파일 비덮어쓰기 스캐폴딩(O_EXCL), *.bak/.legacy 및 DOCTYPE 차단 강제",
+      "official_doc_root": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/open.html",
+      "source_kind": "standard",
+      "used_in": [
+        {
+          "path": "docs/SECURITY_BOUNDARY.md",
+          "note": "L0 입출력 경계 및 출구 정화 위협 모델"
+        },
+        {
+          "path": "tests/test_io_guard_and_security.py",
+          "note": "심볼릭 링크·경로 탈출·DOCTYPE 차단 보안 테스트"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "POSIX open(2) O_NOFOLLOW & O_EXCL",
+          "url": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/open.html",
+          "principle": "OS 파일 디스크립터 수준에서 심볼릭 링크·경합 덮어쓰기 원천 차단"
+        }
+      ],
+      "oss_traces": []
+    },
+    {
+      "id": "json-schema-commonmark",
+      "domain": "01-offline-stdlib-engine",
+      "name": "JSON Schema 2020-12 & CommonMark Slot Contracts",
+      "version": "JSON Schema 2020-12 · 5 Schemas · CommonMark",
+      "category": "스키마 · 마크다운 슬롯 계약",
+      "role": "manifest v1/v2, facts, evidence, hub-summary 5종 스키마와 CommonMark 주석 슬롯 치환 규약 정의",
+      "official_doc_root": "https://json-schema.org/draft/2020-12/json-schema-core",
+      "source_kind": "standard",
+      "used_in": [
+        {
+          "path": "schemas",
+          "note": "5종 JSON Schema 2020-12 계약 파일 디렉터리"
+        },
+        {
+          "path": "docs/DOCUMENT_FORMAT_SPEC.md",
+          "note": "T1~T7 필수 문서 매트릭스 및 통일 README 5단 요약·5절 규격"
+        },
+        {
+          "path": "docsync_core/doc_matrix.py",
+          "note": "프로젝트 유형별 필수 문서·스텁 검증 모듈"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "JSON Schema Draft 2020-12",
+          "url": "https://json-schema.org/draft/2020-12/json-schema-core",
+          "principle": "선언 키 허용 목록과 원장 출력 구조를 기계 검증"
+        }
+      ],
+      "oss_traces": []
+    },
+    {
+      "id": "wcag-svg-badges",
+      "domain": "01-offline-stdlib-engine",
+      "name": "Offline WCAG 2.1 SVG Badge Generator",
+      "version": "SVG 1.1 · WCAG 2.1 Contrast",
+      "category": "오프라인 배지 렌더링",
+      "role": "외부 배지 서버(shields.io) 네트워크 호출 없이 접근성 대비(WCAG 2.1)를 충족하는 SVG 배지를 오프라인 생성",
+      "official_doc_root": "https://www.w3.org/TR/WCAG21/",
+      "source_kind": "standard",
+      "used_in": [
+        {
+          "path": "tests/test_svg_badge.py",
+          "note": "SVG 생성·XML 이스케이프·대비 규칙 테스트"
+        },
+        {
+          "path": "docs/badges",
+          "note": "생성된 자체 라이선스·문서일치 오프라인 SVG 배지"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "W3C WCAG 2.1 Contrast Minimum",
+          "url": "https://www.w3.org/TR/WCAG21/#contrast-minimum",
+          "principle": "외부 추적 픽셀 없이 명암비를 만족하는 자립형 SVG 배지 생성"
+        }
+      ],
+      "oss_traces": []
+    },
+    {
+      "id": "github-actions-composite",
+      "domain": "02-ci-actions-and-quality",
+      "name": "GitHub Actions Composite Actions & Python Matrix CI",
+      "version": "Python 3.9 & 3.12 Matrix · 3 Composite Actions",
+      "category": "재사용 CI 액션 · 교차 버전 검증",
+      "role": "전 저장소에서 SHA 고정으로 호출하는 check/sync/hub 복합 액션 3종 제공 및 Python 3.9/3.12 매트릭스 검증",
+      "official_doc_root": "https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action",
+      "source_kind": "open_source",
+      "oss_repo": "https://github.com/actions/setup-python",
+      "oss_ref": "a309ff8b426b58ec0e2a45f0f869d46889d02405",
+      "workflow_actions": [
+        "actions/checkout",
+        "actions/setup-python"
+      ],
+      "used_in": [
+        {
+          "path": "actions",
+          "note": "check·sync·hub GitHub Actions 복합 액션 3종"
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "note": "Python 3.9/3.12 단위·보안·자체 도그푸딩 CI"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "Creating a Composite Action",
+          "url": "https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action",
+          "principle": "단일 SHA 고정 복합 액션으로 다중 저장소 CI 문서일치 게이트 표준화"
+        }
+      ],
+      "oss_traces": [
+        {
+          "label": "actions/setup-python 고정 커밋 a309ff8b426b",
+          "url": "https://github.com/actions/setup-python/tree/a309ff8b426b58ec0e2a45f0f869d46889d02405",
+          "note": "CI 고정 setup-python 커밋"
+        }
+      ]
+    },
+    {
+      "id": "python-unittest-matrix",
+      "domain": "02-ci-actions-and-quality",
+      "name": "Python unittest (Py3.9 / Py3.12 / Py3.14 Matrix)",
+      "version": "unittest discover (Zero External Deps)",
+      "category": "단위 · 보안 · 계약 검증",
+      "role": "macOS 시스템 Python 3.9와 최신 Python 3.12/3.14 양쪽에서 파서·매트릭스·보안·CLI 계약 테스트 통과 강제",
+      "official_doc_root": "https://docs.python.org/3/library/unittest.html",
+      "source_kind": "standard",
+      "used_in": [
+        {
+          "path": "tests/test_cli_contract.py",
+          "note": "CLI 도움말·JSON·종료 코드 계약 테스트"
+        },
+        {
+          "path": "tests/test_facts_and_parsers.py",
+          "note": "원시 XML/JSON 파서 및 사실 원장 단위 테스트"
+        },
+        {
+          "path": "Makefile",
+          "note": "make test 및 make test-py39 타깃"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "Python unittest Discovery",
+          "url": "https://docs.python.org/3/library/unittest.html",
+          "principle": "외부 러너 의존 없이 Python 3.9~3.14 동일 스위트 실행"
+        }
+      ],
+      "oss_traces": []
+    },
+    {
+      "id": "ruff-source-header-gitleaks",
+      "domain": "02-ci-actions-and-quality",
+      "name": "Ruff · source-header · Gitleaks · actionlint",
+      "version": "Ruff (py39) · source-header · Gitleaks · actionlint",
+      "category": "정적 품질 · 보안 린트",
+      "role": "로컬 make lint에서 코드 린트, 4절 헤더, 워크플로 문법, 비밀 유출 0건 게이트 실행",
+      "official_doc_root": "https://docs.astral.sh/ruff/",
+      "source_kind": "open_source",
+      "oss_repo": "https://github.com/astral-sh/ruff",
+      "oss_ref": "0.14.10",
+      "used_in": [
+        {
+          "path": "pyproject.toml",
+          "note": "Ruff target-version=py39 및 isort 규칙 설정"
+        },
+        {
+          "path": "Makefile",
+          "note": "ruff·source-header·actionlint·gitleaks 통합 lint 타깃"
+        },
+        {
+          "path": ".source-header.json",
+          "note": "YAML 머리말 및 4절 주석 검사 설정"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "Ruff Python 3.9 Linting",
+          "url": "https://docs.astral.sh/ruff/rules/",
+          "principle": "Python 3.9 문법 제약 및 정적 결함 사전 차단"
+        }
+      ],
+      "oss_traces": []
+    },
+    {
+      "id": "arch-fitness-cli-audit",
+      "domain": "02-ci-actions-and-quality",
+      "name": "arch-fitness (FF-01~08) & cli-audit (CLI-01~09)",
+      "version": "arch-fitness --strict · cli-audit 9/9 PASS",
+      "category": "아키텍처 적합성 · CLI 블랙박스 감사",
+      "role": "모듈 크기·결합도 적합성(FF-01~08)과 도움말·SIGPIPE·JSON 파이프 계약(CLI-01~09) 자체 검증",
+      "official_doc_root": "https://github.com/coralstay/engineering-baselines",
+      "source_kind": "open_source",
+      "oss_repo": "https://github.com/coralstay/engineering-baselines",
+      "oss_ref": "2026-12",
+      "used_in": [
+        {
+          "path": "Makefile",
+          "note": "make fitness 및 make audit 자체 검증 게이트"
+        },
+        {
+          "path": ".docsync.json",
+          "note": "자체 도그푸딩 매니페스트 및 배지 정의"
+        }
+      ],
+      "official_doc_topics": [
+        {
+          "topic": "Workspace Engineering Baselines",
+          "url": "https://github.com/coralstay/engineering-baselines",
+          "principle": "CLI 계약과 모듈 계층 적합성을 기계적으로 강제"
+        }
+      ],
+      "oss_traces": []
+    }
+  ]
+}

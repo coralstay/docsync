@@ -13,7 +13,7 @@ updated_date: '2026-12-19'
 - **소개**: 외부 패키지 없이 Python 3.9 이상 표준 라이브러리만으로 프로젝트 유형(`T1`~`T7`)별 필수 문서 누락·미작성 여부와 통일된 `README.md` 가독성 포맷(5단 요약·5절 골격·이모지 금지·220줄 상한)을 검증하고, 구조화 원시 산출물(`XML`/`JSON`) 기반 사실 원장·배지·허브를 유지하는 문서 작성·검증 엔진입니다.
 - **실측 · 특징**: Python 3.9·3.14 `unittest` 통과, `arch-fitness --strict 0건`, `cli-audit 9/9 PASS`, `ruff`·`source-header`·`gitleaks`·`actionlint 0건`, 정규식 코드 추출 및 산문 숫자 추측 `0건`.
 - **설치 · CLI**: `~/githubs/bin/docsync` (`status` · `sync` · `check` · `lint` · `scaffold` · `badges` · `hub` · `archive-legacy` · `schema`) · [JSON Schema 계약 (`schemas/`)](schemas/)
-- **설계 · 운영 문서**: [표준 문서 포맷 정본 (`DOCUMENT_FORMAT_SPEC.md`)](docs/DOCUMENT_FORMAT_SPEC.md) · [CLI 계약·스키마 (`schemas/`)](schemas/) · [지속적 통합 (`ci.yml`)](.github/workflows/ci.yml) · [보안 경계 (`SECURITY_BOUNDARY.md`)](docs/SECURITY_BOUNDARY.md) · [전체 문서 (`docs/`)](docs/)
+- **설계 · 운영 문서**: [표준 문서 포맷 정본 (`DOCUMENT_FORMAT_SPEC.md`)](docs/DOCUMENT_FORMAT_SPEC.md) · [CLI 계약·스키마 (`schemas/`)](schemas/) · [지속적 통합 (`ci.yml`)](.github/workflows/ci.yml) · [보안 경계 (`SECURITY_BOUNDARY.md`)](docs/SECURITY_BOUNDARY.md) · [전체 문서 (`docs/`)](docs/) · [기술 스택 8종 추적 허브](docs/tech-stack/README.md)
 - **실측 · 근거**: [자체 검증 리포트 (`VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [참고 규격 (`references/README.md`)](references/README.md) · [출력물 라이선스 예외 (`LICENSE-OUTPUT-GRANT.md`)](LICENSE-OUTPUT-GRANT.md)
 
 [![문서일치](docs/badges/status.svg)](docs/docsync/VERIFICATION.md)
@@ -88,6 +88,7 @@ make check                              # Python 3.9/3.14 테스트 · ruff · s
 | **지속적 통합 워크플로** | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Python 3.9/3.12 테스트 및 자체 도그푸딩 게이트 |
 | **참고 규격 및 출처** | [`references/README.md`](references/README.md) | `RFC 8259`, `JSON Schema 2020-12`, `CommonMark`, `WCAG 2.1`, `POSIX.1`, `CLI-01~09` |
 | **전체 문서 디렉터리** | [`docs/`](docs/) | 규격·보안·배지·도그푸딩 산출물 전체 |
+| **기술 스택 추적 허브** | [`docs/tech-stack/README.md`](docs/tech-stack/README.md) | 8종 기술 스택·공식 문서·표준/오픈소스 추적 지도 |
 
 ---
 
