@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] 사람·지속적 통합·에이전트가 동일한 표준 6절 도움말·종료 코드(0/1/2/130/141)·
 #   6키 JSON 봉투 계약으로 docsync를 호출할 수 있어야 한다.
@@ -27,6 +27,7 @@ from docsync_core import DOCSYNC_VERSION
 from docsync_core.commands import (
     CommandOutcome,
     run_archive_legacy,
+    run_audit_numbers,
     run_badges,
     run_check,
     run_hub,
@@ -51,6 +52,7 @@ Examples:
   docsync sync .
   docsync check . --strict --json
   docsync lint . --strict
+  docsync audit-numbers . --json
   docsync scaffold . --json
   docsync badges . --check
   docsync hub . --workspace-root .. --check
@@ -62,6 +64,7 @@ Commands:
   sync            Build facts.v1.json, render canonical docs, inject slots, generate SVG badges
   check           Verify raw re-parse integrity, slots, badges, document matrix, and README format
   lint            Run deterministic README 5-part format, table, relative-link, and doc-matrix checks
+  audit-numbers   Audit Markdown files for untracked numeric measurement claims outside slots (WARN)
   scaffold        Propose canonical README 5-part skeleton and optionally create missing doc stubs
   badges          Generate or verify offline deterministic SVG badges
   hub             Aggregate or verify cross-repository zero-trust verification hub
@@ -83,6 +86,7 @@ Options:
   --git-show                 Read downstream facts via git show HEAD in hub mode
   --commit-sha SHA           Optional observed commit SHA recorded in evidence.v1.json
   --observed-date YYYY-MM-DD Optional observed date recorded in evidence.v1.json
+  --files PATH [PATH ...]    Explicit Markdown paths for audit-numbers
 
 Exit Codes:
   0    Success or all consistency checks passed
@@ -119,6 +123,12 @@ def build_parser() -> argparse.ArgumentParser:
         child.add_argument("path", nargs="?", default=".")
         child.add_argument("-h", "--help", dest="show_help", action="store_true", default=argparse.SUPPRESS)
         _add_shared_flags(child, suppress_defaults=True)
+
+    audit_parser = sub.add_parser("audit-numbers", add_help=False)
+    audit_parser.add_argument("path", nargs="?", default=".")
+    audit_parser.add_argument("--files", nargs="+", default=[])
+    audit_parser.add_argument("-h", "--help", dest="show_help", action="store_true", default=argparse.SUPPRESS)
+    _add_shared_flags(audit_parser, suppress_defaults=True)
 
     scaffold_parser = sub.add_parser("scaffold", add_help=False)
     scaffold_parser.add_argument("path", nargs="?", default=".")
@@ -161,6 +171,25 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _dispatch_simple_command(
+    command: str, repo_root: Path, parsed: argparse.Namespace
+) -> CommandOutcome | None:
+    if command == "status":
+        return run_status(repo_root)
+    if command == "check":
+        return run_check(repo_root, strict=bool(parsed.strict))
+    if command == "lint":
+        return run_lint(repo_root, strict=bool(parsed.strict))
+    if command == "audit-numbers":
+        file_args = tuple(str(item) for item in (parsed.files or ()))
+        return run_audit_numbers(repo_root, explicit_files=file_args, strict=bool(parsed.strict))
+    if command == "scaffold":
+        return run_scaffold(repo_root, write_missing=bool(parsed.write_missing))
+    if command == "badges":
+        return run_badges(repo_root, check_only=bool(parsed.check_only))
+    return None
+
+
 def _dispatch(parsed: argparse.Namespace) -> CommandOutcome:
     command = str(parsed.subcommand)
     if command == "schema":
@@ -168,22 +197,15 @@ def _dispatch(parsed: argparse.Namespace) -> CommandOutcome:
     repo_root = Path(parsed.path).expanduser().resolve()
     if not repo_root.is_dir():
         raise FileNotFoundError(f"Repository path not found: {repo_root}")
-    if command == "status":
-        return run_status(repo_root)
+    simple_result = _dispatch_simple_command(command, repo_root, parsed)
+    if simple_result is not None:
+        return simple_result
     if command == "sync":
         return run_sync(
             repo_root,
             observed_commit_sha=str(parsed.commit_sha),
             observed_date=str(parsed.observed_date),
         )
-    if command == "check":
-        return run_check(repo_root, strict=bool(parsed.strict))
-    if command == "lint":
-        return run_lint(repo_root, strict=bool(parsed.strict))
-    if command == "scaffold":
-        return run_scaffold(repo_root, write_missing=bool(parsed.write_missing))
-    if command == "badges":
-        return run_badges(repo_root, check_only=bool(parsed.check_only))
     if command == "hub":
         workspace = (parsed.workspace_root or repo_root.parent).expanduser().resolve()
         return run_hub(
