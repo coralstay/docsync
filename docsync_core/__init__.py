@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] 패키지 진입점의 순환 임포트(arch-fitness FF-04)를 원천 차단하기 위해 메가 배럴 재노출 없이
 #   버전·스키마 상수만 선언한다.
@@ -17,6 +17,6 @@
 
 from __future__ import annotations
 
-DOCSYNC_VERSION = "2.1.0"
+DOCSYNC_VERSION = "2.2.0"
 SCHEMA_VERSION = 1
 MANIFEST_SCHEMA_VERSION = 2

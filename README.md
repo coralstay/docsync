@@ -5,14 +5,14 @@ authors: [coralstay, ai-antigravity]
 license: AGPL-3.0-only
 status: draft
 created_date: '2026-12-19'
-updated_date: '2026-12-19'
+updated_date: '2026-12-28'
 ---
 
 # docsync
 
 - **소개**: 외부 패키지 없이 Python 3.9 이상 표준 라이브러리만으로 프로젝트 유형(`T1`~`T7`)별 필수 문서 누락·미작성 여부와 통일된 `README.md` 가독성 포맷(5단 요약·5절 골격·이모지 금지·220줄 상한)을 검증하고, 구조화 원시 산출물(`XML`/`JSON`) 기반 사실 원장·배지·허브를 유지하는 문서 작성·검증 엔진입니다.
 - **실측 · 특징**: Python 3.9·3.14 `unittest` 통과, `arch-fitness --strict 0건`, `cli-audit 9/9 PASS`, `ruff`·`source-header`·`gitleaks`·`actionlint 0건`, 정규식 코드 추출 및 산문 숫자 추측 `0건`.
-- **설치 · CLI**: `~/githubs/bin/docsync` (`status` · `sync` · `check` · `lint` · `scaffold` · `badges` · `hub` · `archive-legacy` · `schema`) · [JSON Schema 계약 (`schemas/`)](schemas/)
+- **설치 · CLI**: `~/githubs/bin/docsync` (`status` · `sync` · `check` · `lint` · `audit-numbers` · `scaffold` · `badges` · `hub` · `archive-legacy` · `schema`) · [JSON Schema 계약 (`schemas/`)](schemas/)
 - **설계 · 운영 문서**: [표준 문서 포맷 정본 (`DOCUMENT_FORMAT_SPEC.md`)](docs/DOCUMENT_FORMAT_SPEC.md) · [CLI 계약·스키마 (`schemas/`)](schemas/) · [지속적 통합 (`ci.yml`)](.github/workflows/ci.yml) · [보안 경계 (`SECURITY_BOUNDARY.md`)](docs/SECURITY_BOUNDARY.md) · [전체 문서 (`docs/`)](docs/) · [기술 스택 8종 추적 허브](docs/tech-stack/README.md)
 - **실측 · 근거**: [자체 검증 리포트 (`VERIFICATION.md`)](docs/docsync/VERIFICATION.md) · [참고 규격 (`references/README.md`)](references/README.md) · [출력물 라이선스 예외 (`LICENSE-OUTPUT-GRANT.md`)](LICENSE-OUTPUT-GRANT.md)
 
@@ -43,9 +43,9 @@ flowchart LR
 | 계층 | 담당 모듈 | 역할 |
 | :--- | :--- | :--- |
 | **`L0` 보안 입출력** | `io_guard.py`, `redaction.py`, `manifest.py` | 심볼릭 링크·`*.bak`·`.legacy`·`DOCTYPE`·비밀 파일 차단, 선언 키 허용 목록 검증 |
-| **`L1` 원시 사실 원장** | `parsers_xml.py`, `parsers_json.py`, `parsers_systems.py`, `facts.py` | 기계 생성 `XML`/`JSON` 원시 산출물 재파싱 및 `SHA-256` 증거 봉인 (정규식 코드 추출 `0건`) |
-| **`L2` 포맷 · 매트릭스** | `project_types.py`, `doc_matrix.py`, `readme_format.py` | `T1`~`T7` 필수 문서 누락·스텁 차단, `README` 5단 요약·5절 골격·이모지 금지·220줄 상한·`scaffold` |
-| **`L3` 슬롯 · 배지 · 허브** | `markdown_slots.py`, `reports_render.py`, `svg_badge.py`, `hub.py`, `legacy.py` | CommonMark 슬롯 치환, 오프라인 `WCAG` `SVG` 배지, 제로 트러스트 통합 허브(`HUB.md`), `.legacy/` 보존 |
+| **`L1` 원시 사실 원장** | `parsers_xml.py`, `parsers_json.py`, `parsers_systems.py`, `parsers_tracked.py`, `facts.py` | 기계 생성 `XML`/`JSON`·추적 수치 원장(`tracked_values_json`·`json_scalars`) 재파싱 및 `SHA-256` 봉인 |
+| **`L2` 포맷 · 매트릭스 · 감사** | `project_types.py`, `doc_matrix.py`, `readme_format.py`, `number_audit.py` | `T1`~`T7` 필수 문서 누락·스텁 차단, `README` 5단 요약·5절 골격·220줄 상한, 슬롯 외 미추적 측정 수치 `WARN` 감사 |
+| **`L3` 슬롯 · 배지 · 허브** | `markdown_slots.py`, `reports_render.py`, `svg_badge.py`, `hub.py`, `legacy.py` | 다중 문서 공용 슬롯(`shared_bindings` · `{key:,}`), 오프라인 `WCAG` `SVG` 배지, 제로 트러스트 허브(`HUB.md`), `.legacy/` 보존 |
 
 ---
 
@@ -72,6 +72,7 @@ docsync scaffold . --json               # 유형별 표준 README 5단 요약·5
 docsync scaffold . --write-missing      # 누락 필수 문서 스텁만 기존 파일 비덮어쓰기(O_EXCL) 생성
 docsync sync .                          # 원시 사실 원장·표준 리포트·슬롯·SVG 배지 동기화
 docsync check . --strict                # 원시 재파싱·문서 매트릭스·README 가독성 일괄 검증
+docsync audit-numbers . --json          # 슬롯 바깥의 미추적 측정·집계 수치 WARN 감사
 make check                              # Python 3.9/3.14 테스트 · ruff · source-header · fitness · cli-audit
 ```
 

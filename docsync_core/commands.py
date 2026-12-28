@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] CLI 인자 파서(cli.py)와 각 하위 명령의 도메인 조율 로직을 분리해 팬아웃(arch-fitness FF-06)과
 #   함수 복잡도를 낮게 유지하고 각 명령의 판정(PASS/WARN/FAIL)을 일관되게 산출한다.
@@ -33,6 +33,7 @@ from docsync_core.legacy import archive_legacy_docs
 from docsync_core.manifest import detect_repo_license, load_manifest
 from docsync_core.markdown_slots import apply_slots_to_text, check_slots_drift
 from docsync_core.models import DocsyncManifest, Finding
+from docsync_core.number_audit import audit_repository_numbers
 from docsync_core.readme_format import lint_repository_format, scaffold_repository_docs
 from docsync_core.reports_render import write_or_check_verification_doc
 from docsync_core.svg_badge import render_svg_badge
@@ -316,6 +317,21 @@ def run_archive_legacy(
         records,
         0,
     )
+
+
+def run_audit_numbers(
+    repo_root: Path, *, explicit_files: tuple[str, ...] = (), strict: bool = False
+) -> CommandOutcome:
+    """Audit Markdown files for untracked numeric measurement claims outside slots."""
+    manifest = load_manifest(repo_root) if (repo_root / ".docsync.json").is_file() else None
+    findings, stats = audit_repository_numbers(repo_root, manifest, explicit_files=explicit_files)
+    verdict, exit_code = _verdict_from_findings(findings, strict=strict)
+    summary = {
+        "repository": manifest.repository if manifest is not None else repo_root.name,
+        "strict": strict,
+        **stats,
+    }
+    return verdict, summary, [item.to_dict() for item in findings], exit_code
 
 
 def run_schema(package_root: Path) -> CommandOutcome:

@@ -79,7 +79,9 @@
               "exit_code_json",
               "ops_summary_json",
               "cli_audit_json",
-              "ebpf_sla_json"
+              "ebpf_sla_json",
+              "tracked_values_json",
+              "json_scalars"
             ]
           },
           "raw_path": { "type": "string" },
@@ -98,14 +100,28 @@
         "out_dir": { "type": "string" }
       }
     },
+    "shared_bindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["template"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": { "type": "string", "enum": ["block", "inline"] },
+          "template": { "type": "string" }
+        }
+      }
+    },
     "slots": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["file", "bindings"],
         "additionalProperties": false,
         "properties": {
           "file": { "type": "string" },
+          "files": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "use_shared": { "type": "array", "items": { "type": "string" } },
+          "allow_shared_optional": { "type": "boolean" },
           "bindings": {
             "type": "object",
             "additionalProperties": {
@@ -119,6 +135,14 @@
             }
           }
         }
+      }
+    },
+    "number_audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": { "type": "array", "items": { "type": "string" } },
+        "ignore_tokens": { "type": "array", "items": { "type": "string" } }
       }
     },
     "badges": {

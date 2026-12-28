@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] 타임스탬프·실행 ID·호스트명이 facts.v1.json에 섞이면 매 실행마다 불필요한 diff가 발생하고,
 #   정규식 코드 추출은 구문 변형에 취약하다. 구조화된 원시 테스트 산출물(XML/JSON)만 재파싱해야 한다.
@@ -52,6 +52,7 @@ from docsync_core.parsers_json import (
     parse_vitest_json,
 )
 from docsync_core.parsers_systems import parse_ebpf_sla_json
+from docsync_core.parsers_tracked import parse_json_scalars, parse_tracked_values_json
 from docsync_core.parsers_xml import (
     parse_jacoco_xml,
     parse_junit_dir,
@@ -82,9 +83,11 @@ PARSER_REGISTRY: dict[str, ParserFunc] = {
     "ops_summary_json": parse_ops_summary_json,
     "cli_audit_json": parse_cli_audit_json,
     "ebpf_sla_json": parse_ebpf_sla_json,
+    "tracked_values_json": parse_tracked_values_json,
+    "json_scalars": parse_json_scalars,
 }
 
-TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_.-]+)\}")
+TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_.-]+)(:,)?\}")
 
 
 def _compute_overall_status(snapshots: list[dict[str, Any]]) -> str:
@@ -291,13 +294,20 @@ def resolve_fact_value(facts: dict[str, Any], dotted_key: str) -> Any:
 
 
 def render_template_from_facts(template: str, facts: dict[str, Any]) -> str:
-    """Render safe {dotted.key} placeholders using facts without eval."""
+    """Render safe {dotted.key} or {dotted.key:,} placeholders using facts without eval."""
 
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1)
+        use_grouping = bool(match.group(2))
         resolved = resolve_fact_value(facts, key)
         if isinstance(resolved, bool):
+            if use_grouping:
+                raise ValueError(f"Comma format requires integer fact '{key}', got bool")
             return "true" if resolved else "false"
+        if use_grouping:
+            if not isinstance(resolved, int):
+                raise ValueError(f"Comma format requires integer fact '{key}', got {type(resolved).__name__}")
+            return f"{resolved:,}"
         return str(resolved)
 
     return TEMPLATE_PLACEHOLDER_RE.sub(_replace, template)

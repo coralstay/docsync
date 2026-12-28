@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] 프로젝트 유형별 문서 매트릭스·포맷 검증·사실 원장·슬롯 바인딩 결과를 불변 데이터 모델로 고정하고
 #   IEEE 754 이진 부동소수점 오차 없이 결정론적 백분율 반올림을 보장해야 한다.
@@ -63,6 +63,15 @@ class SlotBinding:
     slot_id: str
     kind: str
     template: str
+    required: bool = True
+
+
+@dataclass(frozen=True)
+class NumberAuditSpec:
+    """Declarative configuration for untracked numeric measurement claim auditing."""
+
+    files: tuple[str, ...] = ()
+    ignore_tokens: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -130,6 +139,7 @@ class DocsyncManifest:
     tech_stack: dict[str, str] = field(default_factory=dict)
     slots: tuple[SlotFileSpec, ...] = ()
     badges: tuple[BadgeSpec, ...] = ()
+    number_audit: NumberAuditSpec = field(default_factory=NumberAuditSpec)
     hub_output_doc: str = ""
     hub_summary_output: str = ""
     hub_sources: tuple[HubSourceSpec, ...] = ()
