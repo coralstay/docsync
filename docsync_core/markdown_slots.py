@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] 단순 정규식 치환은 코드 펜스 안의 예시 마커를 덮어쓰고, 백틱 안 인라인 주석을 깨뜨리며,
 #   YAML frontmatter의 updated_date와 충돌해 source-header B8 데드락을 유발한다.
@@ -184,7 +184,7 @@ def _render_bindings(
     for binding in bindings:
         try:
             rendered = render_template_from_facts(binding.template, facts)
-        except KeyError as error:
+        except (KeyError, ValueError) as error:
             findings.append(Finding("SLOT_MISSING_FACT", "ERROR", file_path, 1, str(error)))
             continue
         findings.extend(_validate_payload(binding.slot_id, binding.kind, rendered, file_path))
@@ -216,14 +216,27 @@ def _handle_block_start(
     return slot_id, [raw_line, payload_line], []
 
 
+def _required_slot_sets(bindings: tuple[SlotBinding, ...]) -> tuple[set[str], set[str]]:
+    required_blocks: set[str] = set()
+    required_inlines: set[str] = set()
+    for binding in bindings:
+        if not binding.required:
+            continue
+        if binding.kind == "inline":
+            required_inlines.add(binding.slot_id)
+        else:
+            required_blocks.add(binding.slot_id)
+    return required_blocks, required_inlines
+
+
 def _collect_missing_slots(
-    block_map: dict[str, str],
-    inline_map: dict[str, str],
+    bindings: tuple[SlotBinding, ...],
     seen_blocks: set[str],
     seen_inlines: set[str],
     file_path: str,
 ) -> list[Finding]:
-    missing = sorted(set(block_map) - seen_blocks) + sorted(set(inline_map) - seen_inlines)
+    required_blocks, required_inlines = _required_slot_sets(bindings)
+    missing = sorted(required_blocks - seen_blocks) + sorted(required_inlines - seen_inlines)
     return [
         Finding("SLOT_MISSING", "ERROR", file_path, 1, f"Declared slot missing from document: {sid}")
         for sid in missing
@@ -284,7 +297,7 @@ def apply_slots_to_text(
         findings.append(
             Finding("SLOT_UNCLOSED", "ERROR", file_path, offset_lines + len(body_lines), active_block)
         )
-    findings.extend(_collect_missing_slots(block_map, inline_map, seen_blocks, seen_inlines, file_path))
+    findings.extend(_collect_missing_slots(bindings, seen_blocks, seen_inlines, file_path))
     return frontmatter + "".join(output_lines), findings
 
 

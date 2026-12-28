@@ -5,7 +5,7 @@
 # license: AGPL-3.0-only
 # status: draft
 # created_date: '2026-12-19'
-# updated_date: '2026-12-19'
+# updated_date: '2026-12-28'
 # ---
 # [왜] .docsync.json에 셸 명령·바이너리 경로·임의 정규식이 들어가면 신뢰할 수 없는 풀 리퀘스트를 통해
 #   지속적 통합 내 임의 코드 실행으로 이어진다. 허용된 선언적 키만 엄격히 통과시키고 대상 저장소의
@@ -29,6 +29,7 @@ from docsync_core.models import (
     CollectorSpec,
     DocsyncManifest,
     HubSourceSpec,
+    NumberAuditSpec,
     ReadmeFormatSpec,
     SlotBinding,
     SlotFileSpec,
@@ -60,6 +61,8 @@ VALID_PARSERS = frozenset(
         "ops_summary_json",
         "cli_audit_json",
         "ebpf_sla_json",
+        "tracked_values_json",
+        "json_scalars",
     }
 )
 ALLOWED_V2_TOP_KEYS = frozenset(
@@ -78,8 +81,10 @@ ALLOWED_V2_TOP_KEYS = frozenset(
         "legacy_sources",
         "raw_collectors",
         "tech_stack",
+        "shared_bindings",
         "slots",
         "badges",
+        "number_audit",
         "hub",
     }
 )
@@ -176,26 +181,92 @@ def _parse_collectors(raw_items: list[Any]) -> tuple[CollectorSpec, ...]:
     return tuple(collectors)
 
 
-def _parse_slots(raw_items: list[Any]) -> tuple[SlotFileSpec, ...]:
+def _parse_binding_map(raw_bindings: Any, section: str) -> dict[str, SlotBinding]:
+    if not isinstance(raw_bindings, dict):
+        raise SecurityGuardError(f"{section} must be an object")
+    parsed: dict[str, SlotBinding] = {}
+    for slot_id, spec in sorted(raw_bindings.items()):
+        slot_key = str(slot_id)
+        if not IDENTIFIER_RE.match(slot_key) or not isinstance(spec, dict):
+            raise SecurityGuardError(f"Invalid slot binding: {slot_key}")
+        _require_allowed_keys(spec, frozenset({"kind", "template"}), f"{section}.{slot_key}")
+        kind = str(spec.get("kind") or "block")
+        if kind not in {"block", "inline"}:
+            raise SecurityGuardError(f"Invalid slot kind: {kind}")
+        parsed[slot_key] = SlotBinding(slot_key, kind, str(spec.get("template") or ""), True)
+    return parsed
+
+
+def _parse_shared_bindings(raw_shared: Any) -> dict[str, SlotBinding]:
+    if not raw_shared:
+        return {}
+    return _parse_binding_map(raw_shared, "shared_bindings")
+
+
+def _resolve_slot_target_files(entry: dict[str, Any]) -> list[str]:
+    has_single = "file" in entry
+    has_multi = "files" in entry
+    if has_single == has_multi:
+        raise SecurityGuardError("Slot entry must specify exactly one of 'file' or 'files'")
+    if has_single:
+        file_path = str(entry.get("file") or "").strip()
+        if not file_path:
+            raise SecurityGuardError("Empty 'file' in slots[]")
+        return [file_path]
+    raw_files = entry.get("files")
+    if not isinstance(raw_files, list) or not raw_files:
+        raise SecurityGuardError("'files' in slots[] must be a non-empty list")
+    resolved_files = [str(item).strip() for item in raw_files if str(item).strip()]
+    if len(resolved_files) != len(raw_files):
+        raise SecurityGuardError("Empty path inside slots[].files")
+    return resolved_files
+
+
+def _merge_entry_bindings(
+    entry: dict[str, Any], shared_bindings: dict[str, SlotBinding]
+) -> tuple[SlotBinding, ...]:
+    merged: dict[str, SlotBinding] = {}
+    if bool(entry.get("allow_shared_optional", False)):
+        for slot_id, shared in shared_bindings.items():
+            merged[slot_id] = SlotBinding(shared.slot_id, shared.kind, shared.template, False)
+    for shared_name in entry.get("use_shared") or []:
+        shared_key = str(shared_name)
+        if shared_key not in shared_bindings:
+            raise SecurityGuardError(f"Unknown shared slot in use_shared: {shared_key}")
+        shared = shared_bindings[shared_key]
+        merged[shared_key] = SlotBinding(shared.slot_id, shared.kind, shared.template, True)
+    if "bindings" in entry and entry["bindings"] is not None:
+        merged.update(_parse_binding_map(entry["bindings"], "slots"))
+    if not merged:
+        raise SecurityGuardError("Slot entry requires bindings, use_shared, or allow_shared_optional")
+    return tuple(merged[key] for key in sorted(merged))
+
+
+def _parse_slots(
+    raw_items: list[Any], shared_bindings: dict[str, SlotBinding]
+) -> tuple[SlotFileSpec, ...]:
+    allowed = frozenset({"file", "files", "bindings", "use_shared", "allow_shared_optional"})
     slot_files: list[SlotFileSpec] = []
     for entry in raw_items:
         if not isinstance(entry, dict):
             raise SecurityGuardError("Slot file entry must be an object")
-        _require_allowed_keys(entry, frozenset({"file", "bindings"}), "slots[]")
-        raw_bindings = entry.get("bindings")
-        if not isinstance(raw_bindings, dict):
-            raise SecurityGuardError("Slot bindings must be an object")
-        bindings: list[SlotBinding] = []
-        for slot_id, spec in sorted(raw_bindings.items()):
-            if not IDENTIFIER_RE.match(str(slot_id)) or not isinstance(spec, dict):
-                raise SecurityGuardError(f"Invalid slot binding: {slot_id}")
-            _require_allowed_keys(spec, frozenset({"kind", "template"}), f"slots.{slot_id}")
-            kind = str(spec.get("kind") or "block")
-            if kind not in {"block", "inline"}:
-                raise SecurityGuardError(f"Invalid slot kind: {kind}")
-            bindings.append(SlotBinding(str(slot_id), kind, str(spec.get("template") or "")))
-        slot_files.append(SlotFileSpec(str(entry.get("file") or ""), tuple(bindings)))
+        _require_allowed_keys(entry, allowed, "slots[]")
+        target_files = _resolve_slot_target_files(entry)
+        entry_bindings = _merge_entry_bindings(entry, shared_bindings)
+        for target_file in target_files:
+            slot_files.append(SlotFileSpec(target_file, entry_bindings))
     return tuple(slot_files)
+
+
+def _parse_number_audit(raw_audit: Any) -> NumberAuditSpec:
+    if not raw_audit:
+        return NumberAuditSpec()
+    if not isinstance(raw_audit, dict):
+        raise SecurityGuardError("number_audit must be an object")
+    _require_allowed_keys(raw_audit, frozenset({"files", "ignore_tokens"}), "number_audit")
+    files = tuple(str(item) for item in (raw_audit.get("files") or ()))
+    ignore_tokens = tuple(str(item) for item in (raw_audit.get("ignore_tokens") or ()))
+    return NumberAuditSpec(files=files, ignore_tokens=ignore_tokens)
 
 
 def _parse_badges(raw_items: list[Any]) -> tuple[BadgeSpec, ...]:
@@ -343,6 +414,7 @@ def _build_manifest_object(
     if not isinstance(raw_tech, dict):
         raise SecurityGuardError("tech_stack must be an object")
     _require_allowed_keys(raw_tech, ALLOWED_TECH_STACK_KEYS, "tech_stack")
+    shared_bindings = _parse_shared_bindings(raw.get("shared_bindings"))
     return DocsyncManifest(
         repository=str(raw["repository"]),
         mode=mode,
@@ -359,8 +431,9 @@ def _build_manifest_object(
         legacy_sources=tuple(str(entry) for entry in (raw.get("legacy_sources") or [])),
         raw_collectors=_parse_collectors(raw.get("raw_collectors") or []),
         tech_stack={str(key): str(item) for key, item in raw_tech.items()},
-        slots=_parse_slots(raw.get("slots") or []),
+        slots=_parse_slots(raw.get("slots") or [], shared_bindings),
         badges=_parse_badges(raw.get("badges") or []),
+        number_audit=_parse_number_audit(raw.get("number_audit")),
         hub_output_doc=hub_doc,
         hub_summary_output=hub_summary,
         hub_sources=hub_sources,
